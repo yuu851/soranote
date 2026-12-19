@@ -37,9 +37,7 @@ export function rgbToHsv(r: number, g: number, b: number): {
 
 /**
  * 【自力アルゴリズム】
- * 写真の平均RGB値から「空(sky)」か「土(soil)」かを自動判定する。
- * - 茶色・黄土色・深緑がかった暗褐色（H: 15°〜65° かつ 明るすぎない）は「土」と判定
- * - 青系（H: 180°〜260°）、高明度の曇り、明るい夕焼け、暗い紺色の夜空は「空」と判定
+ * 写真の平均RGB値から「空(sky)」か「土(soil)」か、さらに暗すぎないかを判定する。
  */
 export function classifyNatureKind(r: number, g: number, b: number): SpotKind {
   const { h, s, v } = rgbToHsv(r, g, b);
@@ -56,4 +54,10 @@ export function classifyNatureKind(r: number, g: number, b: number): SpotKind {
   }
 
   return 'sky';
+}
+
+/** 写真が暗すぎるかどうかをHSVの明度(V)から判定 */
+export function isPhotoTooDark(r: number, g: number, b: number): boolean {
+  const { v } = rgbToHsv(r, g, b);
+  return v < 0.14;
 }

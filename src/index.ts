@@ -1,7 +1,7 @@
 import { serve } from '@hono/node-server';
 import { serveStatic } from '@hono/node-server/serve-static';
 import { Hono } from 'hono';
-import { classifyNatureKind } from './natureAlgorithm.js';
+import { classifyNatureKind, isPhotoTooDark } from './natureAlgorithm.js';
 import {
   createSpot,
   incrementReleaseCount,
@@ -21,6 +21,7 @@ const app = new Hono();
 const VALID_AREAS = new Set<string>(AREAS);
 
 app.use('/samples/*', serveStatic({ root: './public' }));
+app.use('/sounds/*', serveStatic({ root: './public' }));
 
 function toFuzzyTimeJst(iso: string): string {
   const date = new Date(iso);
@@ -67,7 +68,8 @@ app.post('/api/classify', async (c) => {
     return c.json({ error: 'RGB値が不正です。' }, 400);
   }
   const kind = classifyNatureKind(rgb.r, rgb.g, rgb.b);
-  return c.json({ kind });
+  const tooDark = isPhotoTooDark(rgb.r, rgb.g, rgb.b);
+  return c.json({ kind, tooDark });
 });
 
 // 新しい「空」または「土」を差し出す
