@@ -15,6 +15,7 @@ export function renderHomePage(): string {
   <style>
     :root {
       --bg: #ffffff;
+      --surface: #ffffff;
       --subtle: #fafafa;
       --text: #111111;
       --muted: #737373;
@@ -52,6 +53,11 @@ export function renderHomePage(): string {
       font-size: 1.05rem;
       font-weight: 600;
       letter-spacing: 0.06em;
+    }
+    .brand-sub {
+      margin: 3px 0 0;
+      font-size: 0.74rem;
+      color: var(--muted);
     }
     .header-actions {
       display: flex;
@@ -165,8 +171,8 @@ export function renderHomePage(): string {
       letter-spacing: 0.03em;
     }
     .place-sub {
-      font-size: 0.74rem;
-      color: var(--muted);
+      font-size: 0.72rem;
+      color: #9ca3af;
     }
 
     /* メインステージ */
@@ -211,10 +217,10 @@ export function renderHomePage(): string {
       inset: 0;
       background: linear-gradient(
         180deg,
-        rgba(0, 0, 0, 0.22) 0%,
-        rgba(0, 0, 0, 0) 28%,
-        rgba(0, 0, 0, 0) 68%,
-        rgba(0, 0, 0, 0.44) 100%
+        rgba(30, 26, 22, 0.24) 0%,
+        rgba(30, 26, 22, 0) 28%,
+        rgba(30, 26, 22, 0.04) 58%,
+        rgba(30, 26, 22, 0.56) 100%
       );
       pointer-events: none;
     }
@@ -528,6 +534,14 @@ export function renderHomePage(): string {
       margin-bottom: 14px;
     }
     .modal-header h2 { margin: 0; font-size: 1rem; font-weight: 600; }
+
+    /* 動きを減らす設定（アクセシビリティ・疲れている人向け） */
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        transition-duration: 0.01ms !important;
+        animation-duration: 0.01ms !important;
+      }
+    }
     .close-btn {
       background: transparent;
       border: none;
@@ -592,6 +606,7 @@ export function renderHomePage(): string {
   <header>
     <div class="brand">
       <h1>Sora to Tsuchi</h1>
+      <p class="brand-sub">誰かの空に飛ばし、土に埋めて手放す場所</p>
     </div>
     <div class="header-actions">
       <button type="button" class="ghost-btn" id="soundToggleBtn" aria-pressed="false">音 OFF</button>
@@ -1025,6 +1040,7 @@ export function renderHomePage(): string {
       submitBtn.disabled = false;
       stageImg.src = spot.imageUrl;
       const isSky = spot.kind === 'sky';
+      document.body.dataset.theme = isSky ? 'sky' : 'soil';
       kindPill.textContent = isSky ? '空' : '土';
       placeMain.textContent = spot.area + 'の' + (isSky ? '空' : '土') + ' ・ ' + spot.fuzzyTime;
 
@@ -1356,9 +1372,10 @@ export function renderHomePage(): string {
       const { ctx, W, H, avg, lines, lineH, fontSpec } = s;
       ctx.clearRect(0, 0, W, H);
 
-      // カメラシェイク（ズドン！の衝撃）
+      // カメラシェイク（prefers-reduced-motion がONのときは揺らさない）
+      const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       ctx.save();
-      if (s.shakePower > 0.3) {
+      if (!prefersReducedMotion && s.shakePower > 0.3) {
         const sx = (Math.random() - 0.5) * s.shakePower;
         const sy = (Math.random() - 0.5) * s.shakePower;
         ctx.translate(sx, sy);
