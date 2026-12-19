@@ -877,34 +877,16 @@ export function renderHomePage(): string {
           return true;
         }
         if (kind === 'slam') {
-          // 1. ズドン！（着地）を控えめな重みで再生
           const thud = new Audio(url);
           thud.volume = 0.28;
           await thud.play();
-
-          // 2. 埋め戻しフェーズに合わせて、土が戻る音を2段階で柔らかく鳴らす
-          setTimeout(() => {
-            if (!soundEnabled) return;
-            const fill1 = new Audio(mp3Sounds.bury);
-            fill1.volume = 0.2;
-            fill1.play().catch(() => {});
-          }, 1350);
-
-          setTimeout(() => {
-            if (!soundEnabled) return;
-            const fill2 = new Audio(mp3Sounds.soil);
-            fill2.volume = 0.18;
-            fill2.play().catch(() => {});
-          }, 3100);
-
-          setTimeout(() => {
-            if (!soundEnabled) return;
-            const fill3 = new Audio(mp3Sounds.bury);
-            fill3.volume = 0.14;
-            fill3.play().catch(() => {});
-            fadeOutAndStop(fill3, 900, 1200);
-          }, 4400);
-
+          return true;
+        }
+        if (kind === 'bury') {
+          const fill = new Audio(url);
+          fill.volume = 0.22;
+          await fill.play();
+          fadeOutAndStop(fill, 450, 350);
           return true;
         }
         // 空：7秒の飛翔に合わせて、静かな風をゆっくりフェードアウト
@@ -1207,6 +1189,8 @@ export function renderHomePage(): string {
         digCount: 0,
         digDepthCm: 0,
         digVisualDepth: 0,
+        moundClods: [], // 掘るたびに穴のフチに実際に積もっていく盛り土の粒
+        coverProgress: 0, // 0 -> 1（自分の手で土を被せて埋め戻す進捗）
         lastDigPulseAt: 0,
         pullX: 0,
         pullY: 0,
@@ -1279,18 +1263,17 @@ export function renderHomePage(): string {
 
     function startSlamOrLaunch(s) {
       if (stageState !== 'interactive') return;
-      stageState = 'finishing';
-      s.actionStartAt = performance.now();
-      document.getElementById('swipeHud').classList.remove('visible');
-      document.getElementById('canvasStage').classList.remove('interactive');
 
       if (s.isSky) {
+        stageState = 'finishing';
+        s.actionStartAt = performance.now();
+        document.getElementById('swipeHud').classList.remove('visible');
+        document.getElementById('canvasStage').classList.remove('interactive');
         s.phase = 'launch';
         s.launchVx = -s.pullX * 0.16;
         s.launchVy = -Math.max(11, Math.abs(s.pullY) * 0.22);
         playSubtleTextureSound('sky', 1);
         if (navigator.vibrate) navigator.vibrate(20);
-        // 風の軌跡ラインを生成
         for (let i = 0; i < 16; i++) {
           s.windStreaks.push({
             x: s.W * 0.5 + (Math.random() - 0.5) * 140,
@@ -1300,13 +1283,15 @@ export function renderHomePage(): string {
             alpha: 0.25 + Math.random() * 0.35,
           });
         }
+        notifyServerRelease(s.spot);
       } else {
-        s.phase = 'slam';
-        playSubtleTextureSound('slam', 1);
-        if (navigator.vibrate) navigator.vibrate([25, 30, 45]);
+        // 土：言葉を穴の底へ落とす -> 着地瞬間に音を鳴らす
+        s.phase = 'drop';
+        s.actionStartAt = performance.now();
+        document.getElementById('buryNowBtn').classList.remove('visible');
+        document.getElementById('swipeGuideText').textContent = '言葉を穴へ預けています…';
+        document.getElementById('progressFill').style.width = '0%';
       }
-
-      notifyServerRelease(s.spot);
     }
 
     function formatDepth(cm) {
@@ -1314,19 +1299,44 @@ export function renderHomePage(): string {
       return cm + 'cm';
     }
 
-    // 土を1回ザクッと掘る処理（上限なし・何回でも深く掘れる）
+    // 土を1回ザクッと掘る処理（上限なし・掘るたびにフチに盛り土が積もり、穴が深く変化する）
     function performDigTap(s, tapX, tapY) {
       s.digCount += 1;
-      // 1回ごとに 3〜5cm ずつ深くなる（深く掘るほど重みが増す）
       s.digDepthCm += 3 + Math.floor(Math.random() * 3);
       s.lastDigPulseAt = performance.now();
-      s.shakePower = Math.min(11, 5.5 + s.digCount * 0.25);
+      s.shakePower = Math.min(11, 5 + s.digCount * 0.22);
 
       const cx = s.W * 0.5;
-      const pitY = Math.min(s.H - 96, s.H * 0.56);
+      const pitY = Math.min(s.H - 96, s.H * 0.54);
       const emitX = tapX ?? cx + (Math.random() - 0.5) * 40;
       const emitY = tapY ?? pitY + (Math.random() - 0.5) * 20;
-      spawnSoilParticles(s, emitX, emitY, 22 + Math.min(20, s.digCount), 1.15, true);
+      spawnSoilParticles(s, emitX, emitY, 20 + Math.min(18, s.digCount), 1.1, true);
+
+      // 掘り出した土を穴のフチに「盛り土」として実際に積み上げる（最大220粒）
+      const depthScale = Math.min(1.6, 0.5 + s.digCount * 0.06);
+      const rx = Math.min(s.W * 0.36, 95 + depthScale * 50);
+      const ry = Math.min(s.H * 0.16, 26 + depthScale * 18);
+      for (let i = 0; i < 10; i++) {
+        if (s.moundClods.length >= 220) break;
+        const col = s.palette[Math.floor(Math.random() * s.palette.length)];
+        const shade = 0.72 + Math.random() * 0.38;
+        const angle = Math.random() * Math.PI * 2;
+        const dist = 0.92 + Math.random() * 0.42;
+        s.moundClods.push({
+          homeX: cx + Math.cos(angle) * rx * dist,
+          homeY: pitY + Math.sin(angle) * ry * dist,
+          inX: cx + Math.cos(angle) * rx * (Math.random() * 0.65),
+          inY: pitY + Math.sin(angle) * ry * (Math.random() * 0.65),
+          rx: 2.2 + Math.random() * 4.0,
+          ry: 1.6 + Math.random() * 3.0,
+          rot: Math.random() * Math.PI,
+          color:
+            'rgb(' +
+            Math.min(255, Math.round(col.r * shade)) + ',' +
+            Math.min(255, Math.round(col.g * shade)) + ',' +
+            Math.min(255, Math.round(col.b * shade)) + ')',
+        });
+      }
 
       playSubtleTextureSound('soil', 0.85);
       if (navigator.vibrate) navigator.vibrate(18);
@@ -1340,11 +1350,58 @@ export function renderHomePage(): string {
 
       const depthLabel = formatDepth(s.digDepthCm);
       if (s.digCount < 5) {
-        guide.textContent = '掘っています… 深さ ' + depthLabel + '（あと ' + (5 - s.digCount) + ' 回で埋められます）';
+        guide.textContent = '掘っています… 深さ ' + depthLabel + '（あと ' + (5 - s.digCount) + ' 回）';
       } else {
         guide.textContent = '深さ ' + depthLabel + '（さらにタップで深く掘れます）';
-        buryNowBtn.textContent = 'この深さ（' + depthLabel + '）に埋める';
+        buryNowBtn.textContent = 'ここに言葉を入れる（' + depthLabel + '）';
         buryNowBtn.classList.add('visible');
+      }
+    }
+
+    // 言葉を穴へ落としたあと、自分の手で土を被せて埋め戻すステップ
+    function performCoverTap(s, tapX, tapY) {
+      const step = Math.max(0.14, 0.26 - Math.min(0.1, s.digCount * 0.005));
+      s.coverProgress = Math.min(1, s.coverProgress + step);
+      s.shakePower = 3.5;
+
+      const cx = s.W * 0.5;
+      const pitY = Math.min(s.H - 96, s.H * 0.54);
+      // 外側から穴の中央へ向かって土粒を飛ばす
+      for (let i = 0; i < 24; i++) {
+        const col = s.palette[Math.floor(Math.random() * s.palette.length)];
+        const side = Math.random() < 0.5 ? -1 : 1;
+        const startX = (tapX ?? cx) + side * (55 + Math.random() * 65);
+        const startY = (tapY ?? pitY) + (Math.random() - 0.5) * 45;
+        s.particles.push({
+          x: startX,
+          y: startY,
+          vx: (cx - startX) * (0.06 + Math.random() * 0.05),
+          vy: (pitY - startY) * 0.05 - 1.4,
+          gravity: 0.12,
+          rx: 2 + Math.random() * 3.4,
+          ry: 1.6 + Math.random() * 2.6,
+          rot: Math.random() * Math.PI,
+          vrot: 0.1,
+          color: 'rgb(' + col.r + ',' + col.g + ',' + col.b + ')',
+          life: 1,
+          decay: 0.018,
+        });
+      }
+
+      playSubtleTextureSound('bury', 0.65);
+      if (navigator.vibrate) navigator.vibrate(14);
+
+      const pct = Math.round(s.coverProgress * 100);
+      document.getElementById('progressFill').style.width = pct + '%';
+
+      if (s.coverProgress >= 1) {
+        s.phase = 'settle';
+        s.actionStartAt = performance.now();
+        stageState = 'finishing';
+        document.getElementById('swipeHud').classList.remove('visible');
+        document.getElementById('canvasStage').classList.remove('interactive');
+        playSubtleTextureSound('bury', 0.5);
+        notifyServerRelease(s.spot);
       }
     }
 
@@ -1391,13 +1448,13 @@ export function renderHomePage(): string {
             s.lastAutoDigAt = now;
             performDigTap(s);
             if (s.digCount >= 6) {
-              setTimeout(() => {
-                if (activeSession === s && stageState === 'interactive') {
-                  startSlamOrLaunch(s);
-                }
-              }, 350);
-              s.autoFinishing = false;
+              startSlamOrLaunch(s);
             }
+          }
+        } else if (!s.isSky && s.phase === 'cover') {
+          if (now - s.lastAutoDigAt > 360) {
+            s.lastAutoDigAt = now;
+            performCoverTap(s);
           }
         } else if (s.isSky && s.phase === 'pull') {
           s.pullY = Math.min(95, s.pullY + 4.5);
@@ -1566,103 +1623,156 @@ export function renderHomePage(): string {
           }
         }
       } else {
-        // ====== 土：①タップで上限なくザクザク掘る -> ②「この深さに埋める」で深さに応じて落下＆じっくり埋め戻し ======
-        const pitY = Math.min(H - 96, H * 0.56);
-        const depthNorm = Math.min(1.35, Math.log1p(s.digCount) / Math.log1p(12));
-        s.digVisualDepth = lerp(s.digVisualDepth, depthNorm, 0.14);
+        // ====== 土：①タップで上限なく深く掘る(地層＆盛り土が増える・文字はまだ隠す) -> ②穴へ落ちる -> ③自分でタップして土を被せて閉じる ======
+        const pitY = Math.min(H - 96, H * 0.54);
+        // 掘るほど 0 -> 2.4 まで段階的に伸び続ける（5回で頭打ちにしない）
+        const targetDepth = Math.min(2.4, s.digCount * 0.14);
+        s.digVisualDepth = lerp(s.digVisualDepth, targetDepth, 0.14);
 
-        const pitRx = Math.min(W * 0.38, 130 + s.digVisualDepth * 55);
-        const pitRy = Math.min(H * 0.16, 36 + s.digVisualDepth * 22);
+        const pitRx = Math.min(W * 0.42, 85 + s.digVisualDepth * 48);
+        const pitRy = Math.min(H * 0.21, 24 + s.digVisualDepth * 22);
 
-        // 掘った深さに応じて埋め戻し時間を 6.5秒 〜 8.8秒 の間で伸ばす
-        const extraMs = Math.min(2300, Math.max(0, s.digCount - 5) * 160);
-        const slamTotalMs = 6500 + extraMs;
-
-        let pitOpen = Math.min(1, s.digVisualDepth);
-        let slamElapsed = 0;
-        if (s.phase === 'slam') {
-          slamElapsed = now - s.actionStartAt;
-          if (slamElapsed > 2400) {
-            pitOpen = Math.max(0, 1 - (slamElapsed - 2400) / (slamTotalMs - 2600));
-          } else {
-            pitOpen = 1;
-          }
+        // 埋め戻し進捗に応じて穴が閉じていく
+        let coverRatio = s.coverProgress;
+        let settleT = 0;
+        if (s.phase === 'settle') {
+          settleT = Math.min(1, (now - s.actionStartAt) / 2200);
+          coverRatio = 1;
         }
+        const pitOpen = Math.max(0, Math.min(1, s.digVisualDepth * 0.9) * (1 - coverRatio * 0.85) * (1 - settleT));
 
-        // 1. 掘られた穴を描画（掘るほど深く・縁の盛り上がりも立体的に）
+        // 写真に馴染む落ち着いた文字色（真っ白に浮かせない）
+        const softTextR = Math.round(lerp(236, avg.r, 0.24));
+        const softTextG = Math.round(lerp(230, avg.g, 0.24));
+        const softTextB = Math.round(lerp(222, avg.b, 0.24));
+
+        // 1. 掘られた穴を描画（深く掘るほど内側に暗い地層リングが増えて奥行きが出る）
         if (pitOpen > 0.02) {
-          const rx = pitRx * (0.25 + 0.75 * pitOpen);
-          const ry = pitRy * (0.25 + 0.75 * pitOpen);
-          const darkness = Math.min(0.95, 0.65 + s.digVisualDepth * 0.28);
+          const rx = pitRx * (0.28 + 0.72 * pitOpen);
+          const ry = pitRy * (0.28 + 0.72 * pitOpen);
 
-          // 掘り出されたフチの盛り土
-          const rimGrad = ctx.createRadialGradient(cx, pitY, rx * 0.7, cx, pitY, rx * 1.35);
-          rimGrad.addColorStop(0, 'rgba(' + avg.r + ',' + avg.g + ',' + avg.b + ',' + (0.52 * pitOpen).toFixed(3) + ')');
+          // 穴の外側の柔らかい影
+          const rimGrad = ctx.createRadialGradient(cx, pitY, rx * 0.68, cx, pitY, rx * 1.32);
+          rimGrad.addColorStop(0, 'rgba(' + avg.r + ',' + avg.g + ',' + avg.b + ',' + (0.48 * pitOpen).toFixed(3) + ')');
           rimGrad.addColorStop(1, 'rgba(' + avg.r + ',' + avg.g + ',' + avg.b + ',0)');
           ctx.fillStyle = rimGrad;
           ctx.beginPath();
-          ctx.ellipse(cx, pitY, rx * 1.38, ry * 1.4, 0, 0, Math.PI * 2);
+          ctx.ellipse(cx, pitY, rx * 1.35, ry * 1.38, 0, 0, Math.PI * 2);
           ctx.fill();
 
-          // 穴の内側（深く掘るほど奥が暗い多層グラデーション）
-          const holeGrad = ctx.createRadialGradient(cx, pitY - ry * 0.15, 2, cx, pitY, rx);
-          holeGrad.addColorStop(0, 'rgba(' + Math.round(avg.r * 0.08) + ',' + Math.round(avg.g * 0.07) + ',' + Math.round(avg.b * 0.06) + ',' + (darkness * pitOpen).toFixed(3) + ')');
-          holeGrad.addColorStop(0.55, 'rgba(' + Math.round(avg.r * 0.24) + ',' + Math.round(avg.g * 0.21) + ',' + Math.round(avg.b * 0.18) + ',' + (0.82 * pitOpen).toFixed(3) + ')');
-          holeGrad.addColorStop(0.85, 'rgba(' + Math.round(avg.r * 0.42) + ',' + Math.round(avg.g * 0.37) + ',' + Math.round(avg.b * 0.32) + ',' + (0.55 * pitOpen).toFixed(3) + ')');
+          // 穴の本体（基本の窪み）
+          const holeGrad = ctx.createRadialGradient(cx, pitY - ry * 0.1, 2, cx, pitY, rx);
+          holeGrad.addColorStop(0, 'rgba(' + Math.round(avg.r * 0.06) + ',' + Math.round(avg.g * 0.05) + ',' + Math.round(avg.b * 0.04) + ',' + (0.94 * pitOpen).toFixed(3) + ')');
+          holeGrad.addColorStop(0.65, 'rgba(' + Math.round(avg.r * 0.24) + ',' + Math.round(avg.g * 0.21) + ',' + Math.round(avg.b * 0.18) + ',' + (0.78 * pitOpen).toFixed(3) + ')');
           holeGrad.addColorStop(1, 'rgba(' + avg.r + ',' + avg.g + ',' + avg.b + ',0)');
           ctx.fillStyle = holeGrad;
           ctx.beginPath();
           ctx.ellipse(cx, pitY, rx, ry, 0, 0, Math.PI * 2);
           ctx.fill();
 
-          // タップ直後の衝撃リング（ザクッ！の視覚フィードバック）
-          const pulseElapsed = now - s.lastDigPulseAt;
-          if (pulseElapsed < 360 && s.phase === 'dig') {
-            const pt = pulseElapsed / 360;
+          // 深く掘るほど増える「奥の段差（地層リング）」
+          const layers = Math.min(5, Math.floor(s.digCount / 4));
+          for (let l = 1; l <= layers; l++) {
+            const lr = Math.max(0.18, 1 - l * 0.18);
             ctx.save();
-            ctx.strokeStyle = 'rgba(' + Math.min(255, avg.r + 70) + ',' + Math.min(255, avg.g + 60) + ',' + Math.min(255, avg.b + 50) + ',' + ((1 - pt) * 0.48).toFixed(3) + ')';
-            ctx.lineWidth = 2;
             ctx.beginPath();
-            ctx.ellipse(cx, pitY, rx * (0.7 + pt * 0.55), ry * (0.7 + pt * 0.55), 0, 0, Math.PI * 2);
+            ctx.ellipse(cx, pitY + l * 3, rx * lr, ry * lr, 0, 0, Math.PI * 2);
+            ctx.fillStyle = 'rgba(10, 7, 5, ' + (0.22 * pitOpen).toFixed(3) + ')';
+            ctx.fill();
+            ctx.restore();
+          }
+
+          // タップ直後の衝撃リング
+          const pulseElapsed = now - s.lastDigPulseAt;
+          if (pulseElapsed < 340 && s.phase === 'dig') {
+            const pt = pulseElapsed / 340;
+            ctx.save();
+            ctx.strokeStyle = 'rgba(' + Math.min(255, avg.r + 65) + ',' + Math.min(255, avg.g + 55) + ',' + Math.min(255, avg.b + 45) + ',' + ((1 - pt) * 0.45).toFixed(3) + ')';
+            ctx.lineWidth = 1.8;
+            ctx.beginPath();
+            ctx.ellipse(cx, pitY, rx * (0.72 + pt * 0.48), ry * (0.72 + pt * 0.48), 0, 0, Math.PI * 2);
             ctx.stroke();
             ctx.restore();
           }
         }
 
-        // 2. 言葉の描画
-        if (s.phase === 'dig') {
+        // 2. 掘り出してフチに積もった盛り土（埋め戻すときは穴の中央へ戻っていく）
+        if (s.moundClods.length > 0 && settleT < 1) {
+          const moundAlpha = (1 - settleT) * 0.88;
+          s.moundClods.forEach((c) => {
+            const mx = lerp(c.homeX, c.inX, coverRatio);
+            const my = lerp(c.homeY, c.inY, coverRatio);
+            ctx.save();
+            ctx.globalAlpha = moundAlpha;
+            ctx.translate(mx, my);
+            ctx.rotate(c.rot);
+            ctx.fillStyle = c.color;
+            ctx.beginPath();
+            ctx.ellipse(0, 0, c.rx, c.ry, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+          });
+        }
+
+        // 3. 言葉の描画（掘っている間は出さず、穴へ落とすフェーズから自然に登場）
+        if (s.phase === 'drop') {
+          const elapsed = now - s.actionStartAt;
+          const fallMs = Math.min(950, 480 + s.digCount * 18);
+          const dropT = Math.min(1, elapsed / fallMs);
+          const easeIn = dropT * dropT;
+          const y = lerp(H * 0.14, pitY + 4, easeIn);
+          const endScale = Math.max(0.45, 0.78 - s.digCount * 0.012);
+          const scale = lerp(0.95, endScale, easeIn);
+
           ctx.save();
-          ctx.globalAlpha = 0.88;
-          ctx.fillStyle = '#ffffff';
-          ctx.shadowColor = 'rgba(0,0,0,0.55)';
-          ctx.shadowBlur = 10;
+          ctx.beginPath();
+          ctx.rect(0, 0, W, pitY + pitRy * 0.78);
+          ctx.clip();
+          ctx.globalAlpha = Math.min(0.88, dropT * 2.2);
+          ctx.translate(cx, y);
+          ctx.scale(scale, scale);
+          ctx.fillStyle = 'rgb(' + softTextR + ',' + softTextG + ',' + softTextB + ')';
+          ctx.shadowColor = 'rgba(0,0,0,0.4)';
+          ctx.shadowBlur = 8;
           ctx.font = fontSpec;
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
-          const topY = H * 0.25;
-          const startY = topY - ((lines.length - 1) * lineH) / 2;
-          lines.forEach((line, idx) => ctx.fillText(line, cx, startY + idx * lineH));
+          const startY = -((lines.length - 1) * lineH) / 2;
+          lines.forEach((line, idx) => ctx.fillText(line, 0, startY + idx * lineH));
           ctx.restore();
-        } else if (s.phase === 'slam') {
-          // 穴が深いほど遠く小さく穴の奥へ吸い込まれる
-          const fallMs = Math.min(720, 360 + s.digCount * 14);
-          if (slamElapsed < 2500) {
-            const dropT = Math.min(1, slamElapsed / fallMs);
-            const easeIn = dropT * dropT * dropT;
-            const y = lerp(H * 0.25, pitY + 14, easeIn);
-            const endScale = Math.max(0.32, 0.65 - s.digCount * 0.015);
-            const scale = lerp(1.0, endScale, easeIn);
-            const fadeT = slamElapsed > fallMs + 950 ? Math.min(1, (slamElapsed - (fallMs + 950)) / 1100) : 0;
-            const alpha = Math.max(0, 1 - fadeT);
+
+          if (elapsed >= fallMs && !s.slamDoneSent) {
+            s.slamDoneSent = true;
+            s.shakePower = Math.min(12, 8 + s.digCount * 0.18);
+            spawnSoilParticles(s, cx, pitY, 55, 1.1, true);
+            playSubtleTextureSound('slam', 0.85);
+            if (navigator.vibrate) navigator.vibrate([20, 30, 35]);
+          }
+
+          // 穴の底に落ち着いたら「自分で土を被せる」フェーズへ移行
+          if (elapsed >= fallMs + 650) {
+            s.phase = 'cover';
+            document.getElementById('swipeGuideText').textContent = '土をタップして言葉を埋め戻す';
+            document.getElementById('progressFill').style.width = '0%';
+          }
+        } else if (s.phase === 'cover') {
+          // 穴の底にある言葉が、土を被せるたびに土色へ沈んで隠れていく
+          const alpha = Math.max(0, 0.85 * (1 - coverRatio * 1.1));
+          if (alpha > 0.02) {
+            const endScale = Math.max(0.45, 0.78 - s.digCount * 0.012);
+            const tr = Math.round(lerp(softTextR, avg.r * 0.55, coverRatio));
+            const tg = Math.round(lerp(softTextG, avg.g * 0.55, coverRatio));
+            const tb = Math.round(lerp(softTextB, avg.b * 0.55, coverRatio));
 
             ctx.save();
             ctx.beginPath();
-            ctx.rect(0, 0, W, pitY + pitRy * 0.72);
+            ctx.rect(0, 0, W, pitY + pitRy * 0.78);
             ctx.clip();
             ctx.globalAlpha = alpha;
-            ctx.translate(cx, y);
-            ctx.scale(scale, scale);
-            ctx.fillStyle = 'rgba(245, 240, 232, 0.94)';
+            if (coverRatio > 0.1) ctx.filter = 'blur(' + (coverRatio * 3.2).toFixed(1) + 'px)';
+            ctx.translate(cx, pitY + 4 + coverRatio * 10);
+            ctx.scale(endScale, endScale);
+            ctx.fillStyle = 'rgb(' + tr + ',' + tg + ',' + tb + ')';
             ctx.font = fontSpec;
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
@@ -1670,35 +1780,8 @@ export function renderHomePage(): string {
             lines.forEach((line, idx) => ctx.fillText(line, 0, startY + idx * lineH));
             ctx.restore();
           }
-
-          // 着地瞬間にドサッ！と画面揺れ＋土粒バースト
-          if (slamElapsed >= fallMs - 10 && !s.slamDoneSent) {
-            s.slamDoneSent = true;
-            s.shakePower = Math.min(16, 11 + s.digCount * 0.2);
-            spawnSoilParticles(s, cx, pitY, 100 + Math.min(40, s.digCount * 2), 1.4, true);
-          }
-
-          // 周囲の土粒が何波にも分かれて穴へ雪崩れ込み、じっくり埋め戻す
-          if (slamElapsed > fallMs + 800 && slamElapsed < slamTotalMs - 1100 && Math.random() < 0.78) {
-            const side = Math.random() < 0.5 ? -1 : 1;
-            const col = s.palette[Math.floor(Math.random() * s.palette.length)];
-            s.particles.push({
-              x: cx + side * (pitRx * (0.85 + Math.random() * 0.5)),
-              y: pitY + (Math.random() - 0.5) * pitRy * 1.5,
-              vx: -side * (1.5 + Math.random() * 1.9),
-              vy: -0.6 - Math.random() * 1.2,
-              gravity: 0.09,
-              rx: 2 + Math.random() * 3.2,
-              ry: 1.6 + Math.random() * 2.6,
-              rot: Math.random() * Math.PI,
-              vrot: 0.08,
-              color: 'rgb(' + col.r + ',' + col.g + ',' + col.b + ')',
-              life: 1,
-              decay: 0.011,
-            });
-          }
-
-          if (slamElapsed >= slamTotalMs) {
+        } else if (s.phase === 'settle') {
+          if (settleT >= 1) {
             ctx.restore();
             ctx.clearRect(0, 0, W, H);
             enterAfterPause(false, s.digDepthCm);
@@ -1780,8 +1863,11 @@ export function renderHomePage(): string {
       const pt = getStagePoint(e);
 
       if (!s.isSky && s.phase === 'dig') {
-        // 土：タップ1回ごとにザクッ！と掘る（上限なし）
         performDigTap(s, pt.x, pt.y);
+        return;
+      }
+      if (!s.isSky && s.phase === 'cover') {
+        performCoverTap(s, pt.x, pt.y);
         return;
       }
 
