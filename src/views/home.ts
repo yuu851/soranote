@@ -1105,6 +1105,7 @@ export function renderHomePage(): string {
       for (const tr of contrailTargets) {
         let { sx, sy, ex, ey, cx1, cy1 } = tr;
         let trailFade = 1;
+        let disperse = 0;
         let isBoosting = false;
 
         if (boostingTrails.has(tr.idx)) {
@@ -1116,17 +1117,9 @@ export function renderHomePage(): string {
             continue;
           }
           isBoosting = true;
-          const ease = 1 - Math.pow(1 - bt, 2.1);
-          const driftX = (ex - sx) * ease * 0.45;
-          const driftY = -H * 0.16 * ease;
-          // 後ろ（始点）が早く縮みながら、全体が空の奥へ流れて溶ける
-          sx = lerp(sx, ex, ease * 0.4) + driftX * 0.6;
-          sy = lerp(sy, ey, ease * 0.4) + driftY * 0.7;
-          cx1 = cx1 + driftX * 0.8;
-          cy1 = cy1 + driftY * 0.85;
-          ex = ex + driftX;
-          ey = ey + driftY;
-          trailFade = Math.max(0, 1 - Math.pow(bt, 1.4));
+          // 線ごと固まったまま動かさず、その場で幅を広げ・ぼかしを強めながら空へ溶かす
+          disperse = 1 - Math.pow(1 - bt, 2);
+          trailFade = Math.max(0, 1 - Math.pow(bt, 1.35));
         } else if (boostedTrailIndices.has(tr.idx)) {
           continue;
         }
@@ -1144,10 +1137,10 @@ export function renderHomePage(): string {
           ctx.moveTo(sx, sy);
           ctx.quadraticCurveTo(cx1, cy1, ex, ey);
           ctx.strokeStyle = shadowGrad;
-          ctx.lineWidth = 5.2 * (0.4 + trailFade * 0.6);
+          ctx.lineWidth = 5.2 + disperse * 10;
           ctx.lineCap = 'round';
           ctx.shadowColor = 'rgba(20,30,45,0.22)';
-          ctx.shadowBlur = 7;
+          ctx.shadowBlur = 7 + disperse * 12;
           ctx.stroke();
         }
 
@@ -1159,21 +1152,21 @@ export function renderHomePage(): string {
         ctx.moveTo(sx, sy);
         ctx.quadraticCurveTo(cx1, cy1, ex, ey);
         ctx.strokeStyle = grad;
-        ctx.lineWidth = (isNight ? 2.6 : 3.0) * (0.4 + trailFade * 0.6);
+        ctx.lineWidth = (isNight ? 2.6 : 3.0) + disperse * 11;
         ctx.lineCap = 'round';
         ctx.shadowColor = isNight ? 'rgba(210,228,255,0.45)' : 'rgba(255,255,255,0.35)';
-        ctx.shadowBlur = isNight ? 8 : 5;
+        ctx.shadowBlur = (isNight ? 8 : 5) + disperse * 14;
         ctx.stroke();
 
-        // C: タップして応援できる終点の小さな丸と、ゆっくり呼吸する輪
-        ctx.shadowColor = isNight ? 'rgba(210,228,255,0.55)' : 'rgba(20,30,45,0.48)';
-        ctx.shadowBlur = 6;
-        ctx.beginPath();
-        ctx.arc(ex, ey, isBoosting ? 2.7 * (0.5 + trailFade * 0.5) : 2.7, 0, Math.PI * 2);
-        ctx.fillStyle = 'rgba(' + rgb + ',' + (isNight ? 0.72 : 0.8) + ')';
-        ctx.fill();
-
+        // C: タップして応援できる終点の丸と輪（応援開始と同時に両方消す）
         if (!isBoosting) {
+          ctx.shadowColor = isNight ? 'rgba(210,228,255,0.55)' : 'rgba(20,30,45,0.48)';
+          ctx.shadowBlur = 6;
+          ctx.beginPath();
+          ctx.arc(ex, ey, 2.7, 0, Math.PI * 2);
+          ctx.fillStyle = 'rgba(' + rgb + ',' + (isNight ? 0.72 : 0.8) + ')';
+          ctx.fill();
+
           const ringR = 6.5 + pulse * 3.8;
           const ringAlpha = 0.16 + (1 - pulse) * 0.24;
           ctx.beginPath();
@@ -2231,9 +2224,31 @@ export function renderHomePage(): string {
         };
       }
 
+      const avg = samplePhotoColor(document.getElementById('stageImg'));
+      const palette = getPlanePalette(spot.kind);
+      const miniTrail = [];
+      const miniTotalMs = prefersReduced ? 700 : 3000;
+      const dx = target ? target.ex - target.sx : 0;
+      const dy = target ? target.ey - target.sy : -H * 0.2;
+      const dirLen = Math.hypot(dx, dy) || 1;
+      const ux = dx / dirLen;
+      const uy = Math.min(-0.35, dy / dirLen);
+      const mp0 = target ? { x: target.ex, y: target.ey } : null;
+      const mp1 = mp0 ? { x: Math.max(W * 0.08, Math.min(W * 0.92, mp0.x + ux * W * 0.12)), y: Math.max(H * 0.08, mp0.y + uy * H * 0.18) } : null;
+      const mp2 = mp0 ? { x: Math.max(W * 0.08, Math.min(W * 0.92, mp0.x + ux * W * 0.22 - W * 0.02)), y: Math.max(H * 0.04, mp0.y + uy * H * 0.34) } : null;
+
+      function evalMini(u) {
+        const inv = 1 - u;
+        return {
+          x: inv * inv * mp0.x + 2 * inv * u * mp1.x + u * u * mp2.x,
+          y: inv * inv * mp0.y + 2 * inv * u * mp1.y + u * u * mp2.y,
+        };
+      }
+
       function frame(now) {
         if (stageState !== 'idle') return;
         const t = Math.min(1, (now - startAt) / totalMs);
+        const mt = Math.min(1, (now - startAt) / miniTotalMs);
         ctx.clearRect(0, 0, W, H);
 
         for (const st of streams) {
@@ -2266,7 +2281,35 @@ export function renderHomePage(): string {
           ctx.restore();
         }
 
-        if (t < 1) {
+        // 丸の位置から小さな紙飛行機が出て、もう一度空の奥へ飛び立つ
+        if (mp0 && mt < 1) {
+          const ease = 1 - Math.pow(1 - mt, 2.0);
+          const pos = evalMini(ease);
+          const next = evalMini(Math.min(1, ease + 0.02));
+          const angle = Math.atan2(next.y - pos.y, next.x - pos.x);
+          miniTrail.push({ x: pos.x, y: pos.y });
+          if (miniTrail.length > 42) miniTrail.shift();
+
+          for (let i = 1; i < miniTrail.length; i++) {
+            const pA = miniTrail[i - 1];
+            const pB = miniTrail[i];
+            const r = i / miniTrail.length;
+            ctx.beginPath();
+            ctx.moveTo(pA.x, pA.y);
+            ctx.lineTo(pB.x, pB.y);
+            ctx.strokeStyle =
+              'rgba(' + palette.trail[0] + ',' + palette.trail[1] + ',' + palette.trail[2] + ',' +
+              (r * 0.42 * (1 - mt * 0.72)).toFixed(3) + ')';
+            ctx.lineWidth = Math.max(0.5, r * 1.6 * (1 - ease * 0.65));
+            ctx.stroke();
+          }
+
+          const miniScale = Math.max(0.06, 0.58 * Math.pow(1 - ease, 1.35));
+          const miniAlpha = mt > 0.75 ? Math.max(0, (1 - mt) / 0.25) : Math.min(1, mt / 0.1);
+          drawSleekPlane(ctx, pos.x, pos.y, angle, miniScale, miniAlpha, mt, avg, palette, null);
+        }
+
+        if (t < 1 || (mp0 && mt < 1)) {
           requestAnimationFrame(frame);
         } else {
           ctx.clearRect(0, 0, W, H);
