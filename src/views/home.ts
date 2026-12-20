@@ -1720,7 +1720,7 @@ export function renderHomePage(): string {
           !s.dragging && !s.autoFinishing && !prefersReduced && p < 0.02
             ? Math.sin(now * 0.0022) * 3
             : 0;
-        const x = cx + s.pullX * 0.35;
+        const x = Math.max(W * 0.2, Math.min(W * 0.8, cx + s.pullX * 0.35));
         const y = lerp(topY, bottomY, p) + idleFloat;
         s.curX = x;
         s.curY = y;
@@ -1777,19 +1777,23 @@ export function renderHomePage(): string {
 
         const startX = s.launchX;
         const startY = s.launchY;
-        const dirX = s.launchVx * 20;
+        const dirNorm = Math.max(-1, Math.min(1, s.launchVx / 16));
+        const marginX = W * 0.14;
+        const clampX = (v) => Math.max(marginX, Math.min(W - marginX, v));
         const p0 = { x: startX, y: startY };
-        const p1 = { x: startX + dirX * 0.5 - 45, y: startY - H * 0.34 };
-        const p2 = { x: startX + dirX * 1.15 + 65, y: H * 0.24 };
-        const p3 = { x: Math.max(W * 0.14, Math.min(W * 0.86, startX + dirX * 1.35 + 80)), y: H * 0.08 };
+        const p1 = { x: clampX(startX + dirNorm * W * 0.2 - W * 0.08), y: Math.max(H * 0.12, startY - H * 0.32) };
+        const p2 = { x: clampX(startX + dirNorm * W * 0.34 + W * 0.1), y: H * 0.24 };
+        const p3 = { x: clampX(startX + dirNorm * W * 0.4 + (Math.abs(dirNorm) < 0.08 ? W * 0.06 : 0)), y: H * 0.08 };
 
         function evalCurve(t) {
           const u = 1 - t;
-          const waveX = prefersReduced ? 0 : Math.sin(t * Math.PI * 2.2) * 14 * (1 - t);
-          const waveY = prefersReduced ? 0 : Math.sin(t * Math.PI * 3.0) * 6 * (1 - t);
+          const waveX = prefersReduced ? 0 : Math.sin(t * Math.PI * 2.2) * (W * 0.03) * (1 - t);
+          const waveY = prefersReduced ? 0 : Math.sin(t * Math.PI * 3.0) * (H * 0.01) * (1 - t);
+          const rawX = u*u*u*p0.x + 3*u*u*t*p1.x + 3*u*t*t*p2.x + t*t*t*p3.x + waveX;
+          const rawY = u*u*u*p0.y + 3*u*u*t*p1.y + 3*u*t*t*p2.y + t*t*t*p3.y + waveY;
           return {
-            x: u*u*u*p0.x + 3*u*u*t*p1.x + 3*u*t*t*p2.x + t*t*t*p3.x + waveX,
-            y: u*u*u*p0.y + 3*u*u*t*p1.y + 3*u*t*t*p2.y + t*t*t*p3.y + waveY,
+            x: Math.max(W * 0.08, Math.min(W * 0.92, rawX)),
+            y: Math.max(H * 0.06, Math.min(H * 0.94, rawY)),
           };
         }
 
