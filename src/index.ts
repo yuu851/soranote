@@ -10,15 +10,18 @@ import {
 } from './store.js';
 import {
   AREAS,
+  SCENE_TAGS,
   type Area,
   type NatureSpot,
   type PublicNatureSpot,
+  type SceneTag,
   type SpotKind,
 } from './types.js';
 import { renderHomePage } from './views/home.js';
 
 const app = new Hono();
 const VALID_AREAS = new Set<string>(AREAS);
+const VALID_SCENE_TAGS = new Set<string>(SCENE_TAGS);
 
 app.use('/samples/*', serveStatic({ root: './public' }));
 app.use('/sounds/*', serveStatic({ root: './public' }));
@@ -38,6 +41,7 @@ function toPublicSpot(spot: NatureSpot): PublicNatureSpot {
     kind: spot.kind,
     imageUrl: spot.imageUrl,
     area: spot.area,
+    sceneTag: spot.sceneTag,
     fuzzyTime: toFuzzyTimeJst(spot.createdAt),
     releaseCount: spot.releaseCount,
   };
@@ -79,10 +83,11 @@ app.post('/api/spots', async (c) => {
     return c.json({ error: 'リクエスト形式が正しくありません。' }, 400);
   }
 
-  const { imageUrl, kind, area, rgb } = body as {
+  const { imageUrl, kind, area, sceneTag, rgb } = body as {
     imageUrl?: unknown;
     kind?: unknown;
     area?: unknown;
+    sceneTag?: unknown;
     rgb?: { r?: unknown; g?: unknown; b?: unknown };
   };
 
@@ -112,10 +117,16 @@ app.post('/api/spots', async (c) => {
     resolvedKind = 'sky';
   }
 
+  const resolvedSceneTag: SceneTag =
+    typeof sceneTag === 'string' && VALID_SCENE_TAGS.has(sceneTag)
+      ? (sceneTag as SceneTag)
+      : '';
+
   const created = createSpot({
     kind: resolvedKind,
     imageUrl,
     area: area as Area,
+    sceneTag: resolvedSceneTag,
   });
 
   return c.json({ spot: toPublicSpot(created) }, 201);

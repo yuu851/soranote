@@ -1,4 +1,4 @@
-import type { Area, NatureSpot, SpotKind } from './types.js';
+import type { Area, NatureSpot, SceneTag, SpotKind } from './types.js';
 
 const initialSpots: NatureSpot[] = [
   {
@@ -6,6 +6,7 @@ const initialSpots: NatureSpot[] = [
     kind: 'sky',
     imageUrl: '/samples/blue.jpg',
     area: '北海道',
+    sceneTag: '朝早く',
     createdAt: new Date(Date.now() - 1000 * 60 * 30).toISOString(),
     releaseCount: 4,
     reportCount: 0,
@@ -15,7 +16,8 @@ const initialSpots: NatureSpot[] = [
     id: 'spot-soil-forest',
     kind: 'soil',
     imageUrl: '/samples/soil-forest.jpg',
-    area: '中部',
+    area: '長野県',
+    sceneTag: '雨上がり',
     createdAt: new Date(Date.now() - 1000 * 60 * 65).toISOString(),
     releaseCount: 3,
     reportCount: 0,
@@ -25,7 +27,8 @@ const initialSpots: NatureSpot[] = [
     id: 'spot-sky-sunset',
     kind: 'sky',
     imageUrl: '/samples/sunset.jpg',
-    area: '関西',
+    area: '京都府',
+    sceneTag: '帰り道',
     createdAt: new Date(Date.now() - 1000 * 60 * 140).toISOString(),
     releaseCount: 7,
     reportCount: 0,
@@ -35,7 +38,8 @@ const initialSpots: NatureSpot[] = [
     id: 'spot-soil-earth',
     kind: 'soil',
     imageUrl: '/samples/soil-earth.jpg',
-    area: '九州・沖縄',
+    area: '静岡県',
+    sceneTag: '公園',
     createdAt: new Date(Date.now() - 1000 * 60 * 210).toISOString(),
     releaseCount: 2,
     reportCount: 0,
@@ -45,7 +49,8 @@ const initialSpots: NatureSpot[] = [
     id: 'spot-sky-cloudy',
     kind: 'sky',
     imageUrl: '/samples/cloudy.jpg',
-    area: '関東',
+    area: '神奈川県',
+    sceneTag: 'ベランダ',
     createdAt: new Date(Date.now() - 1000 * 60 * 320).toISOString(),
     releaseCount: 5,
     reportCount: 0,
@@ -55,7 +60,8 @@ const initialSpots: NatureSpot[] = [
     id: 'spot-sky-night',
     kind: 'sky',
     imageUrl: '/samples/night.jpg',
-    area: '海外',
+    area: '日本のどこか',
+    sceneTag: '静かな夜',
     createdAt: new Date(Date.now() - 1000 * 60 * 480).toISOString(),
     releaseCount: 6,
     reportCount: 0,
@@ -75,12 +81,14 @@ export function createSpot(input: {
   kind: SpotKind;
   imageUrl: string;
   area: Area;
+  sceneTag: SceneTag;
 }): NatureSpot {
   const newSpot: NatureSpot = {
     id: `spot-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
     kind: input.kind,
     imageUrl: input.imageUrl,
     area: input.area,
+    sceneTag: input.sceneTag,
     createdAt: new Date().toISOString(),
     releaseCount: 0,
     reportCount: 0,

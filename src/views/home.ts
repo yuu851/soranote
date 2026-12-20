@@ -1,8 +1,16 @@
-import { AREAS, REPORT_REASONS } from '../types.js';
+import { AREA_GROUPS, REPORT_REASONS, SCENE_TAGS } from '../types.js';
 
 export function renderHomePage(): string {
-  const areaOptionsHtml = AREAS.map(
-    (area) => `<option value="${area}">${area}</option>`
+  const areaOptionsHtml = AREA_GROUPS.map(
+    (group) =>
+      `<optgroup label="${group.label}">${group.items
+        .map((area) => `<option value="${area}">${area}</option>`)
+        .join('')}</optgroup>`
+  ).join('');
+  const sceneTagOptionsHtml = SCENE_TAGS.map((tag) =>
+    tag === ''
+      ? `<option value="">指定しない</option>`
+      : `<option value="${tag}">${tag}</option>`
   ).join('');
   const reportReasonsJson = JSON.stringify(REPORT_REASONS);
 
@@ -63,6 +71,39 @@ export function renderHomePage(): string {
       display: flex;
       align-items: center;
       gap: 8px;
+      flex-wrap: wrap;
+    }
+    .my-spots-list {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .my-spot-row {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+      cursor: pointer;
+    }
+    .my-spot-row:hover { background: var(--subtle); }
+    .my-spot-row img {
+      width: 84px;
+      height: 54px;
+      object-fit: cover;
+      border-radius: 6px;
+      flex-shrink: 0;
+    }
+    .my-spot-info {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      font-size: 0.82rem;
+    }
+    .my-spot-count {
+      font-size: 0.76rem;
+      color: var(--muted);
     }
     .primary-btn {
       background: var(--text);
@@ -609,6 +650,7 @@ export function renderHomePage(): string {
       <p class="brand-sub">誰かの空に飛ばし、土に埋めて手放す場所</p>
     </div>
     <div class="header-actions">
+      <button type="button" class="ghost-btn hidden" id="openMySpotsBtn">自分の場所</button>
       <button type="button" class="ghost-btn" id="soundToggleBtn" aria-pressed="false">音 OFF</button>
       <button type="button" class="primary-btn" id="openUploadBtn">＋ 写真を投稿する</button>
     </div>
@@ -733,12 +775,31 @@ export function renderHomePage(): string {
         </div>
 
         <div class="field">
-          <label for="areaSelect">3. ざっくりした地域</label>
+          <label for="areaSelect">3. 場所の公開範囲（非公開・地方・都道府県から選択）</label>
           <select id="areaSelect">${areaOptionsHtml}</select>
+        </div>
+
+        <div class="field">
+          <label for="sceneTagSelect">4. 風景の気配（任意）</label>
+          <select id="sceneTagSelect">${sceneTagOptionsHtml}</select>
         </div>
 
         <button type="submit" class="primary-btn" style="width:100%;" id="uploadSubmitBtn">この写真を投稿する</button>
       </form>
+    </div>
+  </div>
+
+  <!-- 自分が投稿した場所モーダル（投稿者本人にだけ静かな感謝数を表示） -->
+  <div class="modal-backdrop" id="mySpotsModal">
+    <div class="modal">
+      <div class="modal-header">
+        <h2>自分が差し出した場所</h2>
+        <button class="close-btn" id="closeMySpotsBtn" aria-label="閉じる">×</button>
+      </div>
+      <div class="field-hint" style="margin-bottom: 14px;">
+        ※ 手放された件数は他の人には公開されず、投稿したご本人のブラウザだけに静かに届きます。
+      </div>
+      <div class="my-spots-list" id="mySpotsList"></div>
     </div>
   </div>
 
@@ -1024,16 +1085,22 @@ export function renderHomePage(): string {
       const isSky = spot.kind === 'sky';
       document.body.dataset.theme = isSky ? 'sky' : 'soil';
       kindPill.textContent = isSky ? '空' : '土';
-      placeMain.textContent = spot.area + 'の' + (isSky ? '空' : '土') + ' ・ ' + spot.fuzzyTime;
+      const placePrefix = spot.sceneTag ? spot.area + '・' + spot.sceneTag + 'の' : spot.area + 'の';
+      placeMain.textContent = placePrefix + (isSky ? '空' : '土') + ' ・ ' + spot.fuzzyTime;
 
-      const isMine = getMySpotIds().includes(spot.id);
+      const myIds = getMySpotIds();
+      const mySpotsBtn = document.getElementById('openMySpotsBtn');
+      const hasMySpots = myIds.some((id) => allSpots.some((s) => s.id === id));
+      mySpotsBtn.classList.toggle('hidden', !hasMySpots);
+
+      const isMine = myIds.includes(spot.id);
       if (isMine && spot.releaseCount > 0) {
         placeSub.textContent =
-          'あなたの' + (isSky ? '空' : '土') + 'に、' + spot.releaseCount + '件の言葉が預けられました';
-      } else if (spot.releaseCount > 0) {
-        placeSub.textContent = 'これまでに ' + spot.releaseCount + ' 件の手放し';
+          'あなたの' + (isSky ? '空' : '土') + 'で、' + spot.releaseCount + 'つの言葉が手放されました';
+      } else if (isMine) {
+        placeSub.textContent = 'あなたが差し出した場所';
       } else {
-        placeSub.textContent = '静かな場所';
+        placeSub.textContent = '';
       }
 
       submitBtn.textContent = isSky ? 'この空に飛ばす' : 'この土に埋める';
@@ -1254,8 +1321,8 @@ export function renderHomePage(): string {
             const isMine = getMySpotIds().includes(spot.id);
             const isSky = spot.kind === 'sky';
             document.getElementById('placeSub').textContent = isMine
-              ? 'あなたの' + (isSky ? '空' : '土') + 'に、' + spot.releaseCount + '件の言葉が預けられました'
-              : 'これまでに ' + spot.releaseCount + ' 件の手放し';
+              ? 'あなたの' + (isSky ? '空' : '土') + 'で、' + spot.releaseCount + 'つの言葉が手放されました'
+              : '';
           }
         })
         .catch(() => {});
@@ -2069,6 +2136,68 @@ export function renderHomePage(): string {
       document.getElementById('reportModal').classList.add('open');
     });
 
+    // 自分が投稿した場所モーダル
+    function renderMySpotsModal() {
+      const listEl = document.getElementById('mySpotsList');
+      listEl.innerHTML = '';
+      const myIds = getMySpotIds();
+      const mine = allSpots.filter((s) => myIds.includes(s.id));
+
+      if (!mine.length) {
+        listEl.textContent = 'まだこの端末から投稿した写真がありません。';
+        return;
+      }
+
+      mine.forEach((spot) => {
+        const row = document.createElement('div');
+        row.className = 'my-spot-row';
+        const img = document.createElement('img');
+        img.src = spot.imageUrl;
+        img.alt = spot.area;
+
+        const info = document.createElement('div');
+        info.className = 'my-spot-info';
+        const title = document.createElement('div');
+        const isSky = spot.kind === 'sky';
+        const prefix = spot.sceneTag ? spot.area + '・' + spot.sceneTag + 'の' : spot.area + 'の';
+        title.textContent = prefix + (isSky ? '空' : '土') + '（' + spot.fuzzyTime + '）';
+
+        const count = document.createElement('div');
+        count.className = 'my-spot-count';
+        count.textContent =
+          spot.releaseCount > 0
+            ? 'ここで ' + spot.releaseCount + ' つの言葉が静かに手放されました'
+            : 'まだ誰も手放していません（ここで自分でも使えます）';
+
+        info.appendChild(title);
+        info.appendChild(count);
+        row.appendChild(img);
+        row.appendChild(info);
+
+        row.addEventListener('click', () => {
+          document.getElementById('mySpotsModal').classList.remove('open');
+          filterKind = 'all';
+          document.querySelectorAll('#kindFilters .chip').forEach((c) =>
+            c.classList.toggle('active', c.dataset.kind === 'all')
+          );
+          const idx = allSpots.findIndex((s) => s.id === spot.id);
+          if (idx >= 0) {
+            currentIndex = idx;
+            renderStage();
+          }
+        });
+        listEl.appendChild(row);
+      });
+    }
+
+    document.getElementById('openMySpotsBtn').addEventListener('click', () => {
+      renderMySpotsModal();
+      document.getElementById('mySpotsModal').classList.add('open');
+    });
+    document.getElementById('closeMySpotsBtn').addEventListener('click', () => {
+      document.getElementById('mySpotsModal').classList.remove('open');
+    });
+
     // 投稿モーダル
     document.getElementById('openUploadBtn').addEventListener('click', () => {
       document.getElementById('uploadModal').classList.add('open');
@@ -2126,6 +2255,7 @@ export function renderHomePage(): string {
             imageUrl: uploadImageDataUrl,
             kind: uploadKind,
             area: document.getElementById('areaSelect').value,
+            sceneTag: document.getElementById('sceneTagSelect').value,
             rgb: uploadDetectedRgb,
           }),
         });
