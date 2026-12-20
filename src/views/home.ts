@@ -230,7 +230,7 @@ export function renderHomePage(): string {
       height: clamp(300px, 52vh, 500px);
       margin: 0 auto;
       aspect-ratio: 9 / 16;
-      background: #f5f5f5;
+      background: #ececec;
       overflow: hidden;
       user-select: none;
       -webkit-user-select: none;
@@ -258,7 +258,7 @@ export function renderHomePage(): string {
       -webkit-user-drag: none;
       z-index: 1;
       opacity: 0;
-      transition: opacity 0.35s ease;
+      transition: opacity 0.14s ease;
     }
     .stage-photo.loaded { opacity: 1; }
     .stage-overlay {
@@ -266,10 +266,10 @@ export function renderHomePage(): string {
       inset: 0;
       background: linear-gradient(
         180deg,
-        rgba(0, 0, 0, 0.22) 0%,
-        rgba(0, 0, 0, 0) 28%,
-        rgba(0, 0, 0, 0) 60%,
-        rgba(0, 0, 0, 0.52) 100%
+        rgba(0, 0, 0, 0.36) 0%,
+        rgba(0, 0, 0, 0) 30%,
+        rgba(0, 0, 0, 0) 58%,
+        rgba(0, 0, 0, 0.54) 100%
       );
       pointer-events: none;
       z-index: 2;
@@ -292,11 +292,11 @@ export function renderHomePage(): string {
     }
     .pill {
       background: none;
-      color: rgba(255, 255, 255, 0.94);
+      color: rgba(255, 255, 255, 0.96);
       padding: 2px 0;
       font-size: 0.76rem;
       letter-spacing: 0.08em;
-      text-shadow: 0 1px 6px rgba(0, 0, 0, 0.55);
+      text-shadow: 0 1px 8px rgba(0, 0, 0, 0.72);
     }
     .cancel-stage-btn {
       display: none;
@@ -654,14 +654,19 @@ export function renderHomePage(): string {
       left: 0;
       right: 0;
       bottom: 0;
-      padding: 18px 6px 6px;
-      background: linear-gradient(180deg, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, 0.58) 100%);
+      padding: 20px 6px 6px;
+      background: linear-gradient(180deg, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, 0.62) 100%);
       color: #fff;
-      font-size: 0.66rem;
-      line-height: 1.3;
+      font-size: 0.65rem;
+      line-height: 1.32;
       text-align: left;
-      white-space: normal;
-      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.55);
+      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.6);
+    }
+    .spot-thumb-badge span {
+      display: block;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
 
     /* 自分が投稿した空の一覧 */
@@ -1165,8 +1170,8 @@ export function renderHomePage(): string {
         }
 
         const grad = ctx.createLinearGradient(sx, sy, ex, ey);
-        const alphaBase = isNight ? 0.10 : 0.16;
-        const rgb = isNight ? '220,232,255' : isSunset ? '255,232,214' : '255,255,255';
+        const alphaBase = isNight ? 0.11 : isSunset ? 0.24 : 0.22;
+        const rgb = isNight ? '220,232,255' : isSunset ? '255,238,224' : '255,255,255';
         grad.addColorStop(0, 'rgba(' + rgb + ',0)');
         grad.addColorStop(0.45, 'rgba(' + rgb + ',' + alphaBase + ')');
         grad.addColorStop(1, 'rgba(' + rgb + ',0)');
@@ -1273,11 +1278,15 @@ export function renderHomePage(): string {
       }
 
       submitBtn.disabled = false;
-      stageImg.classList.remove('loaded');
       stageImg.onload = () => {
         stageImg.classList.add('loaded');
       };
-      stageImg.src = spot.imageUrl;
+      if (stageImg.getAttribute('src') !== spot.imageUrl) {
+        stageImg.classList.remove('loaded');
+        stageImg.src = spot.imageUrl;
+      } else if (stageImg.complete) {
+        stageImg.classList.add('loaded');
+      }
       kindPill.textContent = SKY_LABELS[spot.kind] || '空';
       const areaLabel = formatSpotArea(spot);
       const placePrefix = spot.sceneTag ? areaLabel + '・' + spot.sceneTag + 'の空' : areaLabel + 'の空';
@@ -1321,10 +1330,15 @@ export function renderHomePage(): string {
         img.loading = 'lazy';
         img.decoding = 'async';
 
-        const badge = document.createElement('span');
+        const badge = document.createElement('div');
         badge.className = 'spot-thumb-badge';
         const shortLabel = (SKY_LABELS[spot.kind] || '空').replace('・朝焼け', '');
-        badge.textContent = shortLabel + ' / ' + (spot.country || spot.area);
+        const kindLine = document.createElement('span');
+        kindLine.textContent = shortLabel;
+        const areaLine = document.createElement('span');
+        areaLine.textContent = spot.country || spot.area;
+        badge.appendChild(kindLine);
+        badge.appendChild(areaLine);
 
         btn.appendChild(img);
         btn.appendChild(badge);
