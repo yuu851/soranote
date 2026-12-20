@@ -25,9 +25,9 @@ export function renderHomePage(): string {
       : `<option value="${b}">${b}</option>`
   ).join('');
   const skyFilterChipsHtml = [
-    `<button class="chip active" data-kind="all">すべて</button>`,
+    `<button type="button" class="chip active" data-kind="all">すべて</button>`,
     ...SKY_KINDS.map(
-      (k) => `<button class="chip" data-kind="${k.id}">${k.label}</button>`
+      (k) => `<button type="button" class="chip" data-kind="${k.id}">${k.label}</button>`
     ),
   ].join('');
   const uploadKindButtonsHtml = SKY_KINDS.map(
@@ -44,24 +44,25 @@ export function renderHomePage(): string {
 <html lang="ja">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Sora Note</title>
   <style>
     :root {
-      --bg: #ffffff;
-      --subtle: #fafafa;
-      --text: #111111;
-      --muted: #737373;
+      --text: #171717;
+      --muted: #666666;
       --border: #e5e5e5;
       --danger: #b91c1c;
     }
     * { box-sizing: border-box; }
-    body {
+    html, body {
       margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100dvh;
+      overflow: hidden;
       font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Noto Sans JP", sans-serif;
-      background: var(--bg);
-      color: var(--text);
-      min-height: 100vh;
+      background: #141920;
+      color: #ffffff;
       -webkit-font-smoothing: antialiased;
     }
     body.dragging-lock {
@@ -69,175 +70,17 @@ export function renderHomePage(): string {
       -webkit-user-select: none;
     }
 
-    header {
-      max-width: 820px;
-      margin: 0 auto;
-      padding: 18px 20px 14px;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 10px;
-      border-bottom: 1px solid var(--border);
-    }
-    .brand h1 {
-      margin: 0;
-      font-size: 1.06rem;
-      font-weight: 600;
-      letter-spacing: 0.06em;
-    }
-    .brand-sub {
-      margin: 3px 0 0;
-      font-size: 0.74rem;
-      color: var(--muted);
-    }
-    .header-actions {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      flex-wrap: wrap;
-    }
-    .primary-btn {
-      background: var(--text);
-      color: #ffffff;
-      border: 1px solid var(--text);
-      padding: 8px 16px;
-      border-radius: 999px;
-      font-size: 0.83rem;
-      cursor: pointer;
-    }
-    .primary-btn:hover { background: #262626; }
-    .primary-btn:disabled { opacity: 0.45; cursor: not-allowed; }
-
-    .ghost-btn {
-      background: var(--bg);
-      color: var(--text);
-      border: 1px solid var(--border);
-      padding: 7px 13px;
-      border-radius: 999px;
-      font-size: 0.78rem;
-      cursor: pointer;
-    }
-    .ghost-btn:hover { background: var(--subtle); border-color: #a3a3a3; }
-    .ghost-btn.active {
-      border-color: var(--text);
-      background: #f5f5f5;
-      font-weight: 600;
-    }
-
-    main {
-      max-width: 820px;
-      margin: 0 auto;
-      padding: 16px 20px 56px;
-    }
-
-    /* 初回のみの短い案内バナー */
-    .intro-banner {
-      display: none;
-      justify-content: space-between;
-      align-items: center;
-      gap: 12px;
-      padding: 10px 14px;
-      margin-bottom: 14px;
-      background: var(--subtle);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      font-size: 0.8rem;
-      color: #404040;
-      line-height: 1.5;
-    }
-    .intro-banner.visible { display: flex; }
-    .intro-close {
-      background: transparent;
-      border: none;
-      color: var(--muted);
-      font-size: 1rem;
-      cursor: pointer;
-      padding: 2px 6px;
-    }
-
-    /* ツールバー */
-    .toolbar {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 8px;
-      margin-bottom: 12px;
-    }
-    .filter-group {
-      display: flex;
-      gap: 6px;
-      flex-wrap: wrap;
-    }
-    .chip {
-      border: 1px solid var(--border);
-      background: var(--bg);
-      color: var(--muted);
-      padding: 5px 13px;
-      border-radius: 999px;
-      font-size: 0.8rem;
-      cursor: pointer;
-    }
-    .chip.active {
-      border-color: var(--text);
-      background: var(--text);
-      color: #ffffff;
-    }
-
-    /* メインカード（写真幅に揃えて左右の無駄な余白を消す） */
-    .stage-card {
-      max-width: 400px;
-      margin: 0 auto;
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      overflow: hidden;
-      background: var(--bg);
-    }
-    .place-bar {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      padding: 13px 18px;
-      border-bottom: 1px solid var(--border);
-      font-size: 0.82rem;
-      color: var(--muted);
-      flex-wrap: wrap;
-      gap: 6px;
-    }
-    .place-main {
-      color: var(--text);
-      font-size: 0.9rem;
-      font-weight: 600;
-      letter-spacing: 0.03em;
-    }
-    .place-sub {
-      font-size: 0.72rem;
-      color: #8c8c8c;
-    }
-
-    /* 空のステージ（ショート動画風の縦長 9:16 フレーム・PCでも入力欄まで1画面に収める） */
+    /* 最初から画面いっぱいに敷く空のステージ */
     .canvas-stage {
-      position: relative;
-      width: 100%;
-      max-width: 400px;
-      margin: 0 auto;
-      aspect-ratio: 9 / 16;
-      min-height: 280px;
-      max-height: clamp(300px, 52vh, 500px);
-      background: #f5f5f5;
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      background: #141920;
       overflow: hidden;
       user-select: none;
       -webkit-user-select: none;
-    }
-    @media (min-width: 601px) {
-      body.stage-active .stage-card {
-        max-width: 440px;
-      }
-      body.stage-active .canvas-stage {
-        max-width: 440px;
-        max-height: clamp(360px, 72vh, 660px);
-      }
+      z-index: 1;
     }
     .canvas-stage.interactive {
       cursor: grab;
@@ -255,100 +98,23 @@ export function renderHomePage(): string {
       pointer-events: none;
       -webkit-user-drag: none;
       z-index: 1;
+      opacity: 0;
+      transition: opacity 0.2s ease;
     }
+    .stage-photo.loaded { opacity: 1; }
     .stage-overlay {
       position: absolute;
       inset: 0;
       background: linear-gradient(
         180deg,
-        rgba(0, 0, 0, 0.22) 0%,
-        rgba(0, 0, 0, 0) 28%,
-        rgba(0, 0, 0, 0) 60%,
-        rgba(0, 0, 0, 0.52) 100%
+        rgba(0, 0, 0, 0.36) 0%,
+        rgba(0, 0, 0, 0.06) 24%,
+        rgba(0, 0, 0, 0.04) 52%,
+        rgba(0, 0, 0, 0.62) 100%
       );
       pointer-events: none;
       z-index: 2;
     }
-
-    .stage-top {
-      position: absolute;
-      top: 12px;
-      left: 14px;
-      right: 14px;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      z-index: 16;
-    }
-    .stage-top-left {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
-    .pill {
-      background: rgba(0, 0, 0, 0.34);
-      backdrop-filter: blur(6px);
-      color: #ffffff;
-      padding: 4px 10px;
-      border-radius: 999px;
-      font-size: 0.74rem;
-    }
-    .cancel-stage-btn {
-      display: none;
-      background: rgba(0, 0, 0, 0.34);
-      backdrop-filter: blur(6px);
-      border: none;
-      color: #ffffff;
-      width: 30px;
-      height: 30px;
-      border-radius: 50%;
-      font-size: 1.05rem;
-      line-height: 1;
-      cursor: pointer;
-    }
-    .cancel-stage-btn.visible { display: inline-flex; align-items: center; justify-content: center; }
-
-    /* 控えめな三点リーダーメニュー */
-    .menu-wrap { position: relative; }
-    .more-btn {
-      background: rgba(0, 0, 0, 0.3);
-      backdrop-filter: blur(6px);
-      border: none;
-      color: rgba(255, 255, 255, 0.88);
-      width: 28px;
-      height: 28px;
-      border-radius: 50%;
-      font-size: 0.95rem;
-      cursor: pointer;
-    }
-    .more-btn:hover { background: rgba(0, 0, 0, 0.55); color: #fff; }
-    .more-menu {
-      position: absolute;
-      right: 0;
-      top: 34px;
-      background: #ffffff;
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      min-width: 148px;
-      padding: 4px;
-      display: none;
-      z-index: 30;
-    }
-    .more-menu.open { display: block; }
-    .more-menu-item {
-      width: 100%;
-      text-align: left;
-      background: transparent;
-      border: none;
-      padding: 8px 10px;
-      border-radius: 6px;
-      font-size: 0.8rem;
-      color: var(--muted);
-      cursor: pointer;
-    }
-    .more-menu-item:hover { background: #fafafa; color: var(--danger); }
-
-    /* Canvas 2D レイヤー */
     .contrail-canvas {
       position: absolute;
       inset: 0;
@@ -366,29 +132,316 @@ export function renderHomePage(): string {
       z-index: 10;
     }
 
-    /* スワイプ操作ガイド */
-    .swipe-hud {
+    /* 上部フローティングバー */
+    .top-bar {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      padding: max(16px, env(safe-area-inset-top)) 20px 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+      z-index: 20;
+      pointer-events: none;
+    }
+    .top-bar > * { pointer-events: auto; }
+    .brand {
+      min-width: 0;
+      text-shadow: 0 1px 8px rgba(0, 0, 0, 0.55);
+    }
+    .brand h1 {
+      margin: 0;
+      font-size: 1.02rem;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      color: #ffffff;
+    }
+    .place-main {
+      margin: 3px 0 0;
+      font-size: 0.8rem;
+      color: rgba(255, 255, 255, 0.92);
+      letter-spacing: 0.03em;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: min(56vw, 420px);
+    }
+    .place-sub {
+      margin: 2px 0 0;
+      font-size: 0.7rem;
+      color: rgba(255, 255, 255, 0.74);
+    }
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+    .glass-btn {
+      background: rgba(15, 20, 28, 0.36);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      color: rgba(255, 255, 255, 0.94);
+      border: 1px solid rgba(255, 255, 255, 0.24);
+      padding: 6px 12px;
+      border-radius: 6px;
+      font-size: 0.78rem;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .glass-btn:hover { background: rgba(15, 20, 28, 0.56); border-color: rgba(255, 255, 255, 0.42); }
+    .glass-btn.active {
+      background: rgba(255, 255, 255, 0.9);
+      color: #111111;
+      border-color: #ffffff;
+    }
+    .glass-primary-btn {
+      background: rgba(255, 255, 255, 0.92);
+      color: #111111;
+      border: 1px solid rgba(255, 255, 255, 0.95);
+      padding: 7px 14px;
+      border-radius: 6px;
+      font-size: 0.8rem;
+      font-weight: 500;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .glass-primary-btn:hover { background: #ffffff; }
+    .glass-primary-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    /* 三点リーダーメニュー */
+    .menu-wrap { position: relative; }
+    .more-btn {
+      background: rgba(15, 20, 28, 0.36);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      color: rgba(255, 255, 255, 0.92);
+      width: 30px;
+      height: 30px;
+      border-radius: 6px;
+      font-size: 1rem;
+      line-height: 1;
+      cursor: pointer;
+    }
+    .more-btn:hover { background: rgba(15, 20, 28, 0.58); }
+    .more-menu {
       position: absolute;
+      right: 0;
+      top: 36px;
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      min-width: 152px;
+      padding: 4px;
+      display: none;
+      z-index: 40;
+    }
+    .more-menu.open { display: block; }
+    .more-menu-item {
+      width: 100%;
+      text-align: left;
+      background: transparent;
+      border: none;
+      padding: 8px 10px;
+      border-radius: 6px;
+      font-size: 0.8rem;
+      color: var(--muted);
+      cursor: pointer;
+    }
+    .more-menu-item:hover { background: #f5f5f5; color: var(--danger); }
+
+    /* 初回のみの短い案内 */
+    .intro-banner {
+      position: fixed;
+      top: 72px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: min(92vw, 480px);
+      display: none;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      padding: 9px 14px;
+      background: rgba(12, 16, 22, 0.54);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      border-radius: 8px;
+      font-size: 0.78rem;
+      color: rgba(255, 255, 255, 0.92);
+      line-height: 1.5;
+      z-index: 22;
+    }
+    .intro-banner.visible { display: flex; }
+    .intro-close {
+      background: transparent;
+      border: none;
+      color: rgba(255, 255, 255, 0.75);
+      font-size: 1.05rem;
+      cursor: pointer;
+      padding: 2px 4px;
+    }
+
+    /* 操作中の左上（戻る × ＋ 空の種類テキスト） */
+    .active-top {
+      position: fixed;
+      top: max(16px, env(safe-area-inset-top));
       left: 16px;
-      right: 16px;
-      bottom: 14px;
+      display: none;
+      align-items: center;
+      gap: 10px;
+      z-index: 25;
+    }
+    body.stage-active .active-top { display: flex; }
+    .cancel-stage-btn {
+      background: rgba(15, 20, 28, 0.42);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      border: 1px solid rgba(255, 255, 255, 0.28);
+      color: #ffffff;
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      font-size: 1.1rem;
+      line-height: 1;
+      cursor: pointer;
+    }
+    .active-kind-label {
+      color: rgba(255, 255, 255, 0.92);
+      font-size: 0.78rem;
+      letter-spacing: 0.08em;
+      text-shadow: 0 1px 8px rgba(0, 0, 0, 0.7);
+    }
+
+    /* 下部フローティング操作ドック */
+    .bottom-dock {
+      position: fixed;
+      left: 50%;
+      bottom: max(18px, env(safe-area-inset-bottom));
+      transform: translateX(-50%);
+      width: min(calc(100vw - 28px), 560px);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      z-index: 20;
+    }
+    body.stage-active .top-bar,
+    body.stage-active .intro-banner,
+    body.stage-active .bottom-dock {
+      display: none;
+    }
+    .dock-toolbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .filter-group {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .chip {
+      border: none;
+      border-bottom: 1.5px solid transparent;
+      background: transparent;
+      color: rgba(255, 255, 255, 0.72);
+      padding: 3px 1px;
+      font-size: 0.78rem;
+      cursor: pointer;
+      text-shadow: 0 1px 6px rgba(0, 0, 0, 0.65);
+    }
+    .chip:hover { color: #ffffff; }
+    .chip.active {
+      border-bottom-color: #ffffff;
+      color: #ffffff;
+      font-weight: 600;
+    }
+    .dock-links {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .release-box {
+      background: rgba(12, 16, 22, 0.42);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      border-radius: 12px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .release-row {
+      display: flex;
+      gap: 10px;
+      align-items: flex-end;
+    }
+    .release-row textarea {
+      flex: 1;
+      padding: 8px 10px;
+      border: none;
+      background: transparent;
+      font-size: 0.92rem;
+      line-height: 1.5;
+      font-family: inherit;
+      color: #ffffff;
+      resize: none;
+      min-height: 44px;
+      max-height: 120px;
+    }
+    .release-row textarea::placeholder { color: rgba(255, 255, 255, 0.62); }
+    .release-row textarea:focus { outline: none; }
+    .release-error {
+      display: none;
+      font-size: 0.76rem;
+      color: #fecaca;
+      padding: 0 4px;
+    }
+    .release-error.visible { display: block; }
+    .release-hint {
+      font-size: 0.7rem;
+      color: rgba(255, 255, 255, 0.72);
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 6px;
+      padding: 0 4px;
+    }
+
+    /* 引っ張りガイド（操作中） */
+    .swipe-hud {
+      position: fixed;
+      left: 20px;
+      right: 20px;
+      bottom: calc(max(18px, env(safe-area-inset-bottom)) + 30px);
       display: none;
       flex-direction: column;
       align-items: center;
-      gap: 8px;
-      z-index: 15;
+      gap: 9px;
+      z-index: 22;
+      pointer-events: none;
     }
     .swipe-hud.visible { display: flex; }
+    .swipe-hud button { pointer-events: auto; }
     .swipe-guide-text {
-      color: #ffffff;
-      font-size: 0.82rem;
+      color: rgba(255, 255, 255, 0.95);
+      font-size: 0.84rem;
       letter-spacing: 0.04em;
       text-align: center;
-      text-shadow: 0 1px 8px rgba(0, 0, 0, 0.65);
+      text-shadow: 0 1px 8px rgba(0, 0, 0, 0.72);
     }
     .progress-track {
       width: 180px;
-      height: 3px;
+      height: 2.5px;
       background: rgba(255, 255, 255, 0.3);
       border-radius: 999px;
       overflow: hidden;
@@ -397,39 +450,40 @@ export function renderHomePage(): string {
       height: 100%;
       width: 0%;
       background: #ffffff;
-      transition: width 0.08s linear;
     }
     .auto-finish-btn {
-      background: rgba(0, 0, 0, 0.35);
-      backdrop-filter: blur(4px);
-      color: rgba(255, 255, 255, 0.9);
-      border: 1px solid rgba(255, 255, 255, 0.34);
+      background: rgba(15, 20, 28, 0.42);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      color: rgba(255, 255, 255, 0.92);
+      border: 1px solid rgba(255, 255, 255, 0.32);
       padding: 5px 12px;
-      border-radius: 999px;
+      border-radius: 6px;
       font-size: 0.72rem;
       cursor: pointer;
     }
 
-    /* 完了後の静かな余韻オーバーレイ */
     .stage-meta-mini {
-      position: absolute;
-      left: 14px;
-      bottom: 12px;
+      position: fixed;
+      left: 16px;
+      bottom: max(16px, env(safe-area-inset-bottom));
       display: none;
       color: rgba(255, 255, 255, 0.88);
       font-size: 0.72rem;
       letter-spacing: 0.03em;
-      text-shadow: 0 1px 6px rgba(0, 0, 0, 0.55);
+      text-shadow: 0 1px 6px rgba(0, 0, 0, 0.65);
       pointer-events: none;
-      z-index: 14;
-      max-width: calc(100% - 28px);
+      z-index: 22;
+      max-width: calc(100% - 32px);
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
     }
+    body.stage-active .stage-meta-mini { display: block; }
 
+    /* 完了後の静かな余韻オーバーレイ */
     .after-message {
-      position: absolute;
+      position: fixed;
       inset: 0;
       display: flex;
       flex-direction: column;
@@ -445,257 +499,30 @@ export function renderHomePage(): string {
       visibility: hidden;
       transition: opacity 0.45s ease;
       pointer-events: none;
-      z-index: 12;
+      z-index: 24;
     }
-    .after-message.visible {
-      opacity: 1;
-      visibility: visible;
-    }
-    .after-main { font-size: 1.08rem; font-weight: 500; letter-spacing: 0.08em; }
-    .after-breath { font-size: 0.86rem; opacity: 0.94; letter-spacing: 0.06em; }
-
-    /* 手放す入力エリア */
-    .release-box {
-      padding: 16px 18px;
-      border-top: 1px solid var(--border);
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-    }
-    .release-row {
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-      align-items: stretch;
-    }
-    .release-row textarea {
-      flex: 1;
-      padding: 10px 13px;
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      font-size: 0.9rem;
-      line-height: 1.5;
-      font-family: inherit;
-      color: var(--text);
-      background: var(--bg);
-      resize: vertical;
-      min-height: 44px;
-      max-height: 130px;
-    }
-    .release-row textarea:focus {
-      outline: none;
-      border-color: var(--text);
-    }
-    .release-hint {
-      font-size: 0.73rem;
-      color: var(--muted);
-      display: flex;
-      justify-content: space-between;
-      flex-wrap: wrap;
-      gap: 6px;
-    }
-    .release-error {
-      display: none;
-      font-size: 0.78rem;
-      color: var(--danger);
-    }
-    .release-error.visible { display: block; }
-    .file-picker {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      flex-wrap: wrap;
-    }
-    .file-input-hidden {
-      position: absolute;
-      width: 1px;
-      height: 1px;
-      overflow: hidden;
-      clip-path: inset(50%);
-    }
-    .file-name {
-      font-size: 0.78rem;
-      color: var(--muted);
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-      max-width: 240px;
-    }
-
-    /* 完了後の余韻と次アクション（写真の中央オーバーレイにまとめて視線を迷わせない） */
+    .after-message.visible { opacity: 1; visibility: visible; }
+    .after-main { font-size: 1.12rem; font-weight: 500; letter-spacing: 0.08em; }
+    .after-breath { font-size: 0.88rem; opacity: 0.94; letter-spacing: 0.06em; }
     .after-panel {
       display: none;
       margin-top: 14px;
-      text-align: center;
       flex-direction: column;
       align-items: center;
       gap: 10px;
       pointer-events: auto;
     }
     .after-panel.visible { display: flex; }
-    .after-panel p {
-      margin: 0;
-      font-size: 0.78rem;
-      color: rgba(255, 255, 255, 0.9);
-      text-shadow: 0 1px 6px rgba(0, 0, 0, 0.55);
-    }
-    .after-actions {
-      display: flex;
-      gap: 8px;
-      flex-wrap: wrap;
-      justify-content: center;
-    }
-    .after-panel .primary-btn {
-      background: #ffffff;
-      color: #111111;
-      border-color: #ffffff;
-    }
-    .after-panel .primary-btn:hover { background: #f2f2f2; }
-    .after-panel .ghost-btn {
-      background: rgba(255, 255, 255, 0.16);
-      color: #ffffff;
-      border-color: rgba(255, 255, 255, 0.45);
-    }
-    .after-panel .ghost-btn:hover { background: rgba(255, 255, 255, 0.26); }
+    .after-panel p { margin: 0; font-size: 0.78rem; color: rgba(255, 255, 255, 0.9); }
+    .after-actions { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
 
-    /* スマホ表示（通常時は縦長表示・手放す操作時は 9:16 フルスクリーン） */
-    @media (max-width: 600px) {
-      header { padding: 14px 16px 10px; }
-      main { padding: 12px 16px 40px; }
-      .canvas-stage {
-        max-width: 100%;
-        aspect-ratio: 9 / 16;
-        min-height: 280px;
-        max-height: 58dvh;
-      }
-      .release-row { flex-direction: column; align-items: stretch; }
-      .release-box { padding: 12px 14px; }
-
-      body.stage-active { overflow: hidden; }
-      body.stage-active header,
-      body.stage-active .place-bar,
-      body.stage-active .toolbar,
-      body.stage-active .intro-banner,
-      body.stage-active .strip-toggle-wrap,
-      body.stage-active .spot-strip {
-        display: none;
-      }
-      body.stage-active .canvas-stage {
-        position: fixed;
-        inset: 0;
-        width: 100vw;
-        height: 100dvh;
-        max-width: none;
-        min-height: 0;
-        max-height: none;
-        aspect-ratio: auto;
-        z-index: 90;
-      }
-      body.stage-active .stage-top {
-        top: max(16px, env(safe-area-inset-top));
-        left: 16px;
-        right: 16px;
-      }
-      body.stage-active .stage-meta-mini {
-        display: block;
-        bottom: max(16px, env(safe-area-inset-bottom));
-      }
-      body.stage-active .swipe-hud {
-        bottom: calc(max(16px, env(safe-area-inset-bottom)) + 30px);
-        gap: 10px;
-      }
-      body.stage-active .swipe-guide-text { font-size: 0.84rem; }
-    }
-
-    /* 他の空サムネイル一覧（初期状態は閉じる） */
-    .strip-toggle-wrap {
-      margin-top: 20px;
-      display: flex;
-      justify-content: center;
-    }
-    .strip-toggle-btn {
-      background: transparent;
-      border: 1px solid var(--border);
-      color: var(--muted);
-      padding: 7px 16px;
-      border-radius: 999px;
-      font-size: 0.78rem;
-      cursor: pointer;
-    }
-    .strip-toggle-btn:hover { color: var(--text); border-color: #a3a3a3; }
-    .spot-strip {
-      margin-top: 14px;
-      display: none;
-      grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
-      gap: 10px;
-    }
-    .spot-strip.open { display: grid; }
-    .spot-thumb {
-      position: relative;
-      border: 1.5px solid var(--border);
-      border-radius: 10px;
-      overflow: hidden;
-      padding: 0;
-      background: #f5f5f5;
-      cursor: pointer;
-      aspect-ratio: 9 / 16;
-    }
-    .spot-thumb.active { border-color: var(--text); }
-    .spot-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
-    .spot-thumb-badge {
-      position: absolute;
-      left: 6px;
-      bottom: 6px;
-      max-width: calc(100% - 12px);
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      background: rgba(0, 0, 0, 0.52);
-      color: #fff;
-      font-size: 0.66rem;
-      padding: 2px 7px;
-      border-radius: 999px;
-    }
-
-    /* 自分が投稿した空の一覧 */
-    .my-spots-list {
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-    }
-    .my-spot-row {
-      display: flex;
-      gap: 12px;
-      align-items: center;
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 10px;
-      cursor: pointer;
-    }
-    .my-spot-row:hover { background: var(--subtle); }
-    .my-spot-row img {
-      width: 48px;
-      height: 84px;
-      object-fit: cover;
-      border-radius: 6px;
-      flex-shrink: 0;
-    }
-    .my-spot-info {
-      display: flex;
-      flex-direction: column;
-      gap: 4px;
-      font-size: 0.82rem;
-    }
-    .my-spot-count {
-      font-size: 0.76rem;
-      color: var(--muted);
-    }
-
-    /* モーダル */
+    /* モーダル（投稿・一覧・自分の空・報告） */
     .modal-backdrop {
       position: fixed;
       inset: 0;
-      background: rgba(0, 0, 0, 0.35);
+      background: rgba(0, 0, 0, 0.5);
+      backdrop-filter: blur(4px);
+      -webkit-backdrop-filter: blur(4px);
       display: none;
       align-items: center;
       justify-content: center;
@@ -705,13 +532,14 @@ export function renderHomePage(): string {
     .modal-backdrop.open { display: flex; }
     .modal {
       background: #ffffff;
+      color: var(--text);
       border: 1px solid var(--border);
       width: 100%;
-      max-width: 460px;
-      max-height: 90vh;
+      max-width: 480px;
+      max-height: 90dvh;
       overflow-y: auto;
-      border-radius: 14px;
-      padding: 24px;
+      border-radius: 12px;
+      padding: 22px;
     }
     .modal-header {
       display: flex;
@@ -727,11 +555,33 @@ export function renderHomePage(): string {
       color: var(--muted);
       cursor: pointer;
     }
+    .primary-btn {
+      background: var(--text);
+      color: #ffffff;
+      border: 1px solid var(--text);
+      padding: 9px 16px;
+      border-radius: 6px;
+      font-size: 0.84rem;
+      cursor: pointer;
+    }
+    .primary-btn:hover { background: #303030; }
+    .primary-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .ghost-btn {
+      background: #ffffff;
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 7px 12px;
+      border-radius: 6px;
+      font-size: 0.8rem;
+      cursor: pointer;
+    }
+    .ghost-btn:hover { background: #f5f5f5; border-color: #a3a3a3; }
+
     .field { margin-bottom: 14px; }
     .field label { display: block; font-size: 0.82rem; font-weight: 600; margin-bottom: 6px; }
     .field-hint { font-size: 0.74rem; color: var(--muted); margin-top: 5px; line-height: 1.45; }
     .warn-box {
-      background: var(--subtle);
+      background: #fafafa;
       border: 1px solid var(--border);
       border-radius: 8px;
       padding: 10px 12px;
@@ -752,7 +602,7 @@ export function renderHomePage(): string {
       width: 100%;
       padding: 10px 12px;
       border: 1px solid var(--border);
-      border-radius: 8px;
+      border-radius: 6px;
       font-size: 0.88rem;
       background: #fff;
       color: var(--text);
@@ -764,22 +614,138 @@ export function renderHomePage(): string {
       background: #fff;
       color: var(--text);
       padding: 9px;
-      border-radius: 8px;
+      border-radius: 6px;
       font-size: 0.84rem;
       cursor: pointer;
     }
     .kind-btn.selected { border-color: var(--text); background: var(--text); color: #fff; }
+
+    /* カメラ＆ファイル選択 */
+    .photo-actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    .file-input-hidden {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+    .file-name {
+      font-size: 0.76rem;
+      color: var(--muted);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      max-width: 180px;
+    }
+    .camera-box {
+      display: none;
+      margin-top: 10px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow: hidden;
+      background: #111111;
+    }
+    .camera-box.open { display: block; }
+    .camera-video {
+      width: 100%;
+      max-height: 280px;
+      object-fit: cover;
+      display: block;
+    }
+    .camera-controls {
+      display: flex;
+      gap: 8px;
+      justify-content: center;
+      padding: 10px;
+      background: #161616;
+    }
+    .camera-error {
+      color: var(--danger);
+      font-size: 0.76rem;
+      margin-top: 6px;
+      display: none;
+    }
+    .camera-error.visible { display: block; }
     .preview-img {
-      width: 150px;
-      aspect-ratio: 9 / 16;
+      width: 100%;
+      max-height: 200px;
       object-fit: cover;
       border-radius: 8px;
       border: 1px solid var(--border);
-      margin: 10px auto 0;
+      margin-top: 10px;
       display: none;
     }
     .preview-img.visible { display: block; }
+
+    /* 空の一覧モーダル内グリッド */
+    .spot-strip {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+      gap: 10px;
+    }
+    .spot-thumb {
+      position: relative;
+      border: 1.5px solid var(--border);
+      border-radius: 6px;
+      overflow: hidden;
+      padding: 0;
+      background: #ececec;
+      cursor: pointer;
+      aspect-ratio: 4 / 3;
+    }
+    .spot-thumb.active { border-color: var(--text); }
+    .spot-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .spot-thumb-badge {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      padding: 16px 6px 5px;
+      background: linear-gradient(180deg, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, 0.65) 100%);
+      color: #fff;
+      font-size: 0.66rem;
+      line-height: 1.3;
+      text-align: left;
+    }
+    .spot-thumb-badge span {
+      display: block;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* 自分の空一覧 */
+    .my-spots-list { display: flex; flex-direction: column; gap: 10px; }
+    .my-spot-row {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px;
+      cursor: pointer;
+    }
+    .my-spot-row:hover { background: #fafafa; }
+    .my-spot-row img { width: 84px; height: 56px; object-fit: cover; border-radius: 4px; flex-shrink: 0; }
+    .my-spot-info { display: flex; flex-direction: column; gap: 4px; font-size: 0.82rem; }
+    .my-spot-count { font-size: 0.75rem; color: var(--muted); }
+
     .hidden { display: none !important; }
+
+    @media (max-width: 600px) {
+      .top-bar { padding: max(12px, env(safe-area-inset-top)) 14px 10px; }
+      .place-main { max-width: 58vw; font-size: 0.76rem; }
+      .glass-btn, .glass-primary-btn { padding: 6px 10px; font-size: 0.74rem; }
+      .release-row { flex-direction: column; align-items: stretch; }
+      .dock-toolbar { gap: 6px; }
+      .filter-group { gap: 10px; }
+      .intro-banner { top: 68px; }
+    }
 
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after {
@@ -790,113 +756,112 @@ export function renderHomePage(): string {
   </style>
 </head>
 <body>
-  <header>
+  <!-- 全画面の空ステージ -->
+  <div class="canvas-stage" id="canvasStage">
+    <img id="stageImg" class="stage-photo" alt="誰かが撮った空" draggable="false" />
+    <div class="stage-overlay"></div>
+    <canvas class="contrail-canvas" id="contrailCanvas"></canvas>
+    <canvas class="effect-canvas" id="effectCanvas"></canvas>
+  </div>
+
+  <!-- 通常時の上部バー -->
+  <header class="top-bar">
     <div class="brand">
       <h1>Sora Note</h1>
-      <p class="brand-sub">誰かの空に、紙飛行機で言葉を手放す場所</p>
+      <p class="place-main" id="placeMain">空を読み込んでいます…</p>
+      <p class="place-sub" id="placeSub"></p>
     </div>
     <div class="header-actions">
-      <button type="button" class="ghost-btn hidden" id="openMySpotsBtn">自分の空</button>
-      <button type="button" class="ghost-btn" id="soundToggleBtn" aria-pressed="false">音 OFF</button>
-      <button type="button" class="primary-btn" id="openUploadBtn">＋ 空を投稿する</button>
+      <button type="button" class="glass-btn hidden" id="openMySpotsBtn">自分の空</button>
+      <button type="button" class="glass-btn" id="soundToggleBtn" aria-pressed="false">音 OFF</button>
+      <button type="button" class="glass-primary-btn" id="openUploadBtn">＋ 空を投稿する</button>
+      <div class="menu-wrap">
+        <button type="button" class="more-btn" id="stageMoreBtn" aria-label="その他">⋯</button>
+        <div class="more-menu" id="stageMoreMenu">
+          <button type="button" class="more-menu-item" id="openReportFromMenuBtn">この写真を報告する</button>
+        </div>
+      </div>
     </div>
   </header>
 
-  <main>
-    <div class="intro-banner" id="introBanner">
-      <span>誰かが撮った空に、言葉を紙飛行機にして飛ばす場所です。書いた言葉は保存されません。</span>
-      <button type="button" class="intro-close" id="closeIntroBtn" aria-label="閉じる">×</button>
-    </div>
+  <div class="intro-banner" id="introBanner">
+    <span>誰かが撮った空に、言葉を紙飛行機にして飛ばす場所です。書いた言葉は保存されません。</span>
+    <button type="button" class="intro-close" id="closeIntroBtn" aria-label="閉じる">×</button>
+  </div>
 
-    <div class="toolbar">
+  <!-- 操作中の左上 -->
+  <div class="active-top">
+    <button type="button" class="cancel-stage-btn" id="cancelStageBtn" aria-label="戻る">×</button>
+    <span class="active-kind-label" id="activeKindLabel">空</span>
+  </div>
+
+  <!-- 操作中のガイド -->
+  <div class="swipe-hud" id="swipeHud">
+    <div class="swipe-guide-text" id="swipeGuideText">下に引っ張って紙飛行機に折り、離すと飛び立ちます</div>
+    <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
+    <button type="button" class="auto-finish-btn" id="autoFinishBtn">自動で飛ばす</button>
+  </div>
+
+  <div class="stage-meta-mini" id="stageMetaMini"></div>
+
+  <!-- 完了後のオーバーレイ -->
+  <div class="after-message" id="afterMessage">
+    <div class="after-main">空の彼方へ放たれました</div>
+    <div class="after-breath">少しだけ、深呼吸</div>
+    <div class="after-panel" id="afterPanel">
+      <p>言葉は空へ放たれ、ここには残りません。</p>
+      <div class="after-actions">
+        <button type="button" class="glass-primary-btn" id="afterNextSpotBtn">別の空へ →</button>
+        <button type="button" class="glass-btn" id="afterWriteAgainBtn">ここでまた手放す</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 下部フローティング操作ドック -->
+  <section class="bottom-dock">
+    <div class="dock-toolbar">
       <div class="filter-group" id="kindFilters">${skyFilterChipsHtml}</div>
-      <div class="filter-group">
-        <button
-          class="ghost-btn hidden"
-          id="lastSpotBtn"
-          type="button"
-          title="前回の言葉は残らず、前に手放した空だけもう一度開きます"
-        >前回使った空</button>
-        <button class="ghost-btn" id="nextSpotBtn" type="button">別の空へ →</button>
+      <div class="dock-links">
+        <button class="glass-btn hidden" id="lastSpotBtn" type="button">前回</button>
+        <button class="glass-btn" id="openStripBtn" type="button">一覧</button>
+        <button class="glass-btn" id="nextSpotBtn" type="button">別の空へ →</button>
       </div>
     </div>
 
-    <section class="stage-card">
-      <div class="place-bar">
-        <span class="place-main" id="placeMain">空を読み込んでいます…</span>
-        <span class="place-sub" id="placeSub"></span>
+    <form class="release-box" id="releaseForm">
+      <div class="release-row">
+        <textarea
+          id="worryInput"
+          rows="2"
+          maxlength="250"
+          placeholder="いま手放したい言葉"
+        ></textarea>
+        <button type="submit" class="glass-primary-btn" id="releaseSubmitBtn">この空に飛ばす</button>
       </div>
-
-      <div class="canvas-stage" id="canvasStage">
-        <img id="stageImg" class="stage-photo" alt="誰かが撮った空" draggable="false" />
-        <div class="stage-overlay"></div>
-        <canvas class="contrail-canvas" id="contrailCanvas"></canvas>
-
-        <div class="stage-top">
-          <div class="stage-top-left">
-            <button type="button" class="cancel-stage-btn" id="cancelStageBtn" aria-label="戻る">×</button>
-            <span class="pill" id="stageKindPill">…</span>
-          </div>
-          <div class="menu-wrap">
-            <button type="button" class="more-btn" id="stageMoreBtn" aria-label="その他">⋯</button>
-            <div class="more-menu" id="stageMoreMenu">
-              <button type="button" class="more-menu-item" id="openReportFromMenuBtn">この写真を報告する</button>
-            </div>
-          </div>
-        </div>
-
-        <canvas class="effect-canvas" id="effectCanvas"></canvas>
-
-        <div class="swipe-hud" id="swipeHud">
-          <div class="swipe-guide-text" id="swipeGuideText">下に引っ張って紙飛行機に折り、離すと飛び立ちます</div>
-          <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
-          <button type="button" class="auto-finish-btn" id="autoFinishBtn">自動で飛ばす</button>
-        </div>
-
-        <div class="stage-meta-mini" id="stageMetaMini"></div>
-
-        <div class="after-message" id="afterMessage">
-          <div class="after-main">空の彼方へ放たれました</div>
-          <div class="after-breath">少しだけ、深呼吸</div>
-          <div class="after-panel" id="afterPanel">
-            <p>言葉は空へ放たれ、ここには残りません。</p>
-            <div class="after-actions">
-              <button type="button" class="primary-btn" id="afterNextSpotBtn">別の空へ →</button>
-              <button type="button" class="ghost-btn" id="afterWriteAgainBtn">ここでまた手放す</button>
-            </div>
-          </div>
-        </div>
+      <div class="release-error" id="releaseError" role="alert"></div>
+      <div class="release-hint">
+        <span>言葉は送信・保存せず、飛び立った回数と方向だけを匿名で記録します。</span>
+        <span id="charCount">0 / 250</span>
       </div>
+    </form>
+  </section>
 
-      <form class="release-box" id="releaseForm">
-        <div class="release-row">
-          <textarea
-            id="worryInput"
-            rows="2"
-            maxlength="250"
-            placeholder="いま手放したい言葉"
-          ></textarea>
-          <button type="submit" class="primary-btn" id="releaseSubmitBtn">この空に飛ばす</button>
-        </div>
-        <div class="release-error" id="releaseError" role="alert"></div>
-        <div class="release-hint">
-          <span>言葉は一切送信・保存せず、紙飛行機が飛び立った回数と方向だけを匿名で記録します。</span>
-          <span id="charCount">0 / 250</span>
-        </div>
-      </form>
-    </section>
-
-    <div class="strip-toggle-wrap">
-      <button type="button" class="strip-toggle-btn" id="toggleStripBtn">他の空を一覧で見る ▾</button>
+  <!-- 空の一覧モーダル -->
+  <div class="modal-backdrop" id="stripModal">
+    <div class="modal" style="max-width: 580px;">
+      <div class="modal-header">
+        <h2 id="stripModalTitle">空の一覧</h2>
+        <button class="close-btn" id="closeStripBtn" aria-label="閉じる">×</button>
+      </div>
+      <section class="spot-strip" id="spotStrip"></section>
     </div>
-    <section class="spot-strip" id="spotStrip"></section>
-  </main>
+  </div>
 
   <!-- 空を投稿するモーダル -->
   <div class="modal-backdrop" id="uploadModal">
     <div class="modal">
       <div class="modal-header">
-        <h2>空の写真を投稿する</h2>
+        <h2>空が見える写真を投稿する</h2>
         <button class="close-btn" id="closeUploadBtn" aria-label="閉じる">×</button>
       </div>
       <div class="warn-box">
@@ -904,15 +869,23 @@ export function renderHomePage(): string {
       </div>
       <form id="uploadForm">
         <div class="field">
-          <label for="photoInput">1. 空が見える写真（必須・風景も可）</label>
-          <div class="file-picker">
+          <label>1. 空が見える写真（必須・風景も可）</label>
+          <div class="photo-actions">
+            <button type="button" class="primary-btn" id="startCameraBtn">カメラで撮る</button>
             <label for="photoInput" class="ghost-btn" style="display:inline-block;margin:0;font-weight:400;">写真を選ぶ</label>
-            <span class="file-name" id="fileNameLabel">選択されていません</span>
+            <span class="file-name" id="fileNameLabel"></span>
             <input type="file" id="photoInput" class="file-input-hidden" accept="image/*" />
           </div>
+          <div class="camera-box" id="cameraBox">
+            <video id="cameraVideo" class="camera-video" autoplay playsinline muted></video>
+            <div class="camera-controls">
+              <button type="button" class="glass-primary-btn" id="capturePhotoBtn">撮影する</button>
+              <button type="button" class="glass-btn" id="stopCameraBtn">キャンセル</button>
+            </div>
+          </div>
+          <div class="camera-error" id="cameraError"></div>
           <img id="previewImg" class="preview-img" alt="プレビュー" />
-          <div class="field-hint">縦向きで撮った「上半分〜7割が空」の写真がおすすめです。横長の写真は中央が 9:16 に切り抜かれます。</div>
-          <div class="field-hint" id="detectStatus">写真を選ぶと、色から空の種類を自動判定します。</div>
+          <div class="field-hint" id="detectStatus">撮影または選択すると、上半分（空）の色から種類を自動判定します。</div>
           <div class="dark-warn" id="darkWarn">写真が真っ暗に近いようです。もう少し空の色が見える写真をお試しください。</div>
         </div>
 
@@ -992,6 +965,7 @@ export function renderHomePage(): string {
       }
       return spot.area;
     }
+
     const KEY_INTRO_SEEN = 'sora_note_intro_seen';
     const KEY_MY_SPOTS = 'sora_note_my_spot_ids';
     const KEY_LAST_RELEASED_SPOT = 'sora_note_last_spot_id';
@@ -1003,7 +977,6 @@ export function renderHomePage(): string {
     let soundEnabled = false;
     let audioCtx = null;
 
-    // 状態: 'idle' | 'interactive' | 'finishing' | 'after'
     let stageState = 'idle';
     let activeSession = null;
     let afterTimer = null;
@@ -1011,8 +984,8 @@ export function renderHomePage(): string {
     let uploadImageDataUrl = null;
     let uploadDetectedRgb = null;
     let uploadKind = null;
+    let cameraStream = null;
 
-    // LocalStorage ヘルパー
     function readJsonArray(key) {
       try {
         const parsed = JSON.parse(localStorage.getItem(key) || '[]');
@@ -1035,7 +1008,6 @@ export function renderHomePage(): string {
     function getLastReleasedSpotId() { return localStorage.getItem(KEY_LAST_RELEASED_SPOT) || ''; }
     function setLastReleasedSpotId(id) { localStorage.setItem(KEY_LAST_RELEASED_SPOT, id); }
 
-    // 控えめな風の音（自動再生なし・任意ON）
     async function ensureAudio() {
       if (!soundEnabled) return null;
       if (!audioCtx) {
@@ -1089,12 +1061,9 @@ export function renderHomePage(): string {
         audio.volume = 0.24;
         await audio.play();
         fadeOutAndStop(audio, 4200, 2600);
-      } catch {
-        // 音声再生できない環境では静かに続行
-      }
+      } catch {}
     }
 
-    // 文字列から決定的な疑似乱数を生成（空ごとの飛行機雲の名残の位置を固定するため）
     function hashString(str) {
       let h = 2166136261;
       for (let i = 0; i < str.length; i++) {
@@ -1104,7 +1073,6 @@ export function renderHomePage(): string {
       return Math.abs(h);
     }
 
-    // 誰かが先にこの空で手放した「うっすら残る飛行機雲（最大4本）」を描画
     function drawContrailRemnants(spot) {
       const stage = document.getElementById('canvasStage');
       const canvas = document.getElementById('contrailCanvas');
@@ -1132,34 +1100,28 @@ export function renderHomePage(): string {
         const r3 = ((seed * 7) % 100) / 100;
 
         const hasDir = i < dirs.length && typeof dirs[i] === 'number';
-        let sx;
-        let sy;
-        let ex;
-        let ey;
-        let cx1;
-        let cy1;
-
+        let sx, sy, ex, ey, cx1, cy1;
         if (hasDir) {
           const dir = Math.max(-1, Math.min(1, dirs[i]));
-          sx = W * (0.44 + (r1 - 0.5) * 0.14 + (i - 1.5) * 0.03);
-          sy = H * (0.44 + (r2 - 0.5) * 0.14);
-          const spanX = dir * W * (0.28 + r3 * 0.12) + (Math.abs(dir) < 0.08 ? (r1 - 0.5) * W * 0.1 : 0);
-          ex = Math.max(W * 0.06, Math.min(W * 0.94, sx + spanX));
-          ey = Math.max(H * 0.06, sy - H * (0.2 + r1 * 0.1));
-          cx1 = (sx + ex) / 2 - dir * W * 0.03;
+          sx = W * (0.46 + (r1 - 0.5) * 0.14 + (i - 1) * 0.04);
+          sy = H * (0.46 + (r2 - 0.5) * 0.12);
+          const spanX = dir * W * (0.24 + r3 * 0.1) + (Math.abs(dir) < 0.08 ? (r1 - 0.5) * W * 0.08 : 0);
+          ex = Math.max(W * 0.08, Math.min(W * 0.92, sx + spanX));
+          ey = Math.max(H * 0.08, sy - H * (0.2 + r1 * 0.1));
+          cx1 = (sx + ex) / 2 - dir * W * 0.02;
           cy1 = (sy + ey) / 2 - H * (0.04 + r2 * 0.05);
         } else {
-          sx = W * (0.1 + r1 * 0.65);
-          sy = H * (0.28 + r2 * 0.36);
-          ex = Math.min(W * 0.94, sx + W * (0.16 + r3 * 0.2));
-          ey = Math.max(H * 0.06, sy - H * (0.14 + r1 * 0.16));
-          cx1 = (sx + ex) / 2 - W * 0.04;
-          cy1 = (sy + ey) / 2 - H * (0.04 + r2 * 0.06);
+          sx = W * (0.14 + r1 * 0.6);
+          sy = H * (0.3 + r2 * 0.34);
+          ex = Math.min(W * 0.92, sx + W * (0.14 + r3 * 0.18));
+          ey = Math.max(H * 0.08, sy - H * (0.14 + r1 * 0.16));
+          cx1 = (sx + ex) / 2 - W * 0.03;
+          cy1 = (sy + ey) / 2 - H * (0.04 + r2 * 0.05);
         }
 
         const grad = ctx.createLinearGradient(sx, sy, ex, ey);
-        const alphaBase = isNight ? 0.14 : 0.16;
-        const rgb = isNight ? '220,232,255' : isSunset ? '255,232,214' : '255,255,255';
+        const alphaBase = isNight ? 0.11 : isSunset ? 0.24 : 0.22;
+        const rgb = isNight ? '220,232,255' : isSunset ? '255,238,224' : '255,255,255';
         grad.addColorStop(0, 'rgba(' + rgb + ',0)');
         grad.addColorStop(0.45, 'rgba(' + rgb + ',' + alphaBase + ')');
         grad.addColorStop(1, 'rgba(' + rgb + ',0)');
@@ -1169,13 +1131,12 @@ export function renderHomePage(): string {
         ctx.moveTo(sx, sy);
         ctx.quadraticCurveTo(cx1, cy1, ex, ey);
         ctx.strokeStyle = grad;
-        ctx.lineWidth = isNight ? 2.4 : 3.2;
+        ctx.lineWidth = isNight ? 2.8 : 3.2;
         ctx.lineCap = 'round';
-        ctx.shadowColor = isNight ? 'rgba(210,228,255,0.45)' : 'rgba(255,255,255,0.45)';
-        ctx.shadowBlur = isNight ? 7 : 6;
+        ctx.shadowColor = isNight ? 'rgba(210,228,255,0.4)' : 'rgba(255,255,255,0.45)';
+        ctx.shadowBlur = isNight ? 9 : 6;
         ctx.stroke();
 
-        // 夜空だけ終点にごく淡い星のような余韻を添える
         if (isNight) {
           ctx.beginPath();
           ctx.arc(ex, ey, 1.4, 0, Math.PI * 2);
@@ -1222,8 +1183,6 @@ export function renderHomePage(): string {
       void afterMsg.offsetWidth;
       afterMsg.style.transition = '';
       document.getElementById('afterPanel').classList.remove('visible');
-      document.getElementById('cancelStageBtn').classList.remove('visible');
-      document.getElementById('releaseForm').classList.remove('hidden');
 
       const canvas = document.getElementById('effectCanvas');
       canvas.getContext('2d').clearRect(0, 0, canvas.width, canvas.height);
@@ -1236,15 +1195,17 @@ export function renderHomePage(): string {
       resetToIdle();
       const spot = getCurrentSpot();
       const stageImg = document.getElementById('stageImg');
-      const kindPill = document.getElementById('stageKindPill');
+      const activeKindLabel = document.getElementById('activeKindLabel');
       const placeMain = document.getElementById('placeMain');
       const placeSub = document.getElementById('placeSub');
       const stageMetaMini = document.getElementById('stageMetaMini');
       const submitBtn = document.getElementById('releaseSubmitBtn');
 
       const lastId = getLastReleasedSpotId();
-      const lastBtn = document.getElementById('lastSpotBtn');
-      lastBtn.classList.toggle('hidden', !(lastId && allSpots.some((s) => s.id === lastId)));
+      document.getElementById('lastSpotBtn').classList.toggle(
+        'hidden',
+        !(lastId && allSpots.some((s) => s.id === lastId))
+      );
 
       const myIds = getMySpotIds();
       document.getElementById('openMySpotsBtn').classList.toggle(
@@ -1253,8 +1214,9 @@ export function renderHomePage(): string {
       );
 
       if (!spot) {
+        stageImg.classList.remove('loaded');
         stageImg.removeAttribute('src');
-        kindPill.textContent = '--';
+        activeKindLabel.textContent = '';
         placeMain.textContent = '該当する空がまだありません';
         placeSub.textContent = '';
         stageMetaMini.textContent = '';
@@ -1265,12 +1227,20 @@ export function renderHomePage(): string {
       }
 
       submitBtn.disabled = false;
-      stageImg.src = spot.imageUrl;
-      kindPill.textContent = SKY_LABELS[spot.kind] || '空';
+      stageImg.onload = () => stageImg.classList.add('loaded');
+      if (stageImg.getAttribute('src') !== spot.imageUrl) {
+        stageImg.classList.remove('loaded');
+        stageImg.src = spot.imageUrl;
+      } else if (stageImg.complete) {
+        stageImg.classList.add('loaded');
+      }
+
+      const kindLabel = SKY_LABELS[spot.kind] || '空';
+      activeKindLabel.textContent = kindLabel;
       const areaLabel = formatSpotArea(spot);
       const placePrefix = spot.sceneTag ? areaLabel + '・' + spot.sceneTag + 'の空' : areaLabel + 'の空';
-      placeMain.textContent = placePrefix + ' ・ ' + spot.fuzzyTime;
-      stageMetaMini.textContent = placePrefix + ' ・ ' + spot.fuzzyTime;
+      placeMain.textContent = placePrefix + ' · ' + spot.fuzzyTime + '（' + kindLabel + '）';
+      stageMetaMini.textContent = placePrefix + ' · ' + spot.fuzzyTime;
 
       const isMine = myIds.includes(spot.id);
       if (isMine && spot.releaseCount > 0) {
@@ -1278,7 +1248,7 @@ export function renderHomePage(): string {
       } else if (isMine) {
         placeSub.textContent = 'あなたが差し出した空';
       } else if (spot.releaseCount > 0) {
-        placeSub.textContent = 'この空に、誰かの飛行機雲の名残が残っています';
+        placeSub.textContent = '誰かの飛行機雲の名残が残っています';
       } else {
         placeSub.textContent = '';
       }
@@ -1292,11 +1262,7 @@ export function renderHomePage(): string {
       strip.innerHTML = '';
       const list = getFilteredSpots();
       const current = getCurrentSpot();
-      const toggleBtn = document.getElementById('toggleStripBtn');
-      const isOpen = strip.classList.contains('open');
-      toggleBtn.textContent = isOpen
-        ? '一覧を閉じる ▴'
-        : '他の空を一覧で見る（' + list.length + '件） ▾';
+      document.getElementById('stripModalTitle').textContent = '空の一覧（' + list.length + '件）';
 
       list.forEach((spot, idx) => {
         const btn = document.createElement('button');
@@ -1305,16 +1271,25 @@ export function renderHomePage(): string {
 
         const img = document.createElement('img');
         img.src = spot.imageUrl;
-        img.alt = spot.area + 'の空';
+        img.alt = (spot.country || spot.area) + 'の空';
+        img.loading = 'lazy';
+        img.decoding = 'async';
 
-        const badge = document.createElement('span');
+        const badge = document.createElement('div');
         badge.className = 'spot-thumb-badge';
-        badge.textContent = (spot.country || spot.area) + '・' + (SKY_LABELS[spot.kind] || '空');
+        const shortLabel = (SKY_LABELS[spot.kind] || '空').replace('・朝焼け', '');
+        const kindLine = document.createElement('span');
+        kindLine.textContent = shortLabel;
+        const areaLine = document.createElement('span');
+        areaLine.textContent = spot.country || spot.area;
+        badge.appendChild(kindLine);
+        badge.appendChild(areaLine);
 
         btn.appendChild(img);
         btn.appendChild(badge);
         btn.addEventListener('click', () => {
           currentIndex = idx;
+          document.getElementById('stripModal').classList.remove('open');
           renderStage();
         });
         strip.appendChild(btn);
@@ -1380,56 +1355,28 @@ export function renderHomePage(): string {
             const isMine = getMySpotIds().includes(spot.id);
             document.getElementById('placeSub').textContent = isMine
               ? 'あなたの空から、' + spot.releaseCount + '機の紙飛行機が飛び立ちました'
-              : 'この空に、誰かの飛行機雲の名残が残っています';
+              : '誰かの飛行機雲の名残が残っています';
             drawContrailRemnants(spot);
           }
         })
         .catch(() => {});
     }
 
-    // 空の種類（青空/夕空・朝焼け/曇り空/夜空）に合わせた紙飛行機の色味を返す
     function getPlanePalette(kind) {
       if (kind === 'night') {
-        return {
-          wingTop: [228, 236, 255],
-          wingFold: [165, 182, 215],
-          trail: [220, 232, 255],
-          glow: 'rgba(205, 224, 255, 0.65)',
-          textRgb: [232, 240, 255],
-        };
+        return { wingTop: [228, 236, 255], wingFold: [165, 182, 215], trail: [220, 232, 255], glow: 'rgba(205, 224, 255, 0.65)' };
       }
       if (kind === 'sunset') {
-        return {
-          wingTop: [255, 242, 230],
-          wingFold: [224, 194, 178],
-          trail: [255, 232, 214],
-          glow: 'rgba(80, 40, 25, 0.3)',
-          textRgb: [255, 246, 238],
-        };
+        return { wingTop: [255, 242, 230], wingFold: [224, 194, 178], trail: [255, 232, 214], glow: 'rgba(80, 40, 25, 0.3)' };
       }
-      return {
-        wingTop: [255, 255, 255],
-        wingFold: [190, 200, 214],
-        trail: [255, 255, 255],
-        glow: 'rgba(0, 0, 0, 0.28)',
-        textRgb: [250, 252, 255],
-      };
+      return { wingTop: [255, 255, 255], wingFold: [190, 200, 214], trail: [255, 255, 255], glow: 'rgba(0, 0, 0, 0.28)' };
     }
 
     function getMaxPull(H) {
-      // 折る過程をゆっくり見せるため、引っ張る距離は画面の高さの約42%
-      return Math.max(150, Math.min(360, H * 0.42));
+      return Math.max(150, Math.min(340, H * 0.4));
     }
-
-    function foldClamp(v) {
-      return Math.max(0, Math.min(1, v));
-    }
-
-    function foldEase(v) {
-      const t = foldClamp(v);
-      return t * t * (3 - 2 * t);
-    }
-
+    function foldClamp(v) { return Math.max(0, Math.min(1, v)); }
+    function foldEase(v) { const t = foldClamp(v); return t * t * (3 - 2 * t); }
     function tintRgb(base, avg, amount) {
       return [
         Math.round(lerp(base[0], avg.r, amount)),
@@ -1438,10 +1385,9 @@ export function renderHomePage(): string {
       ];
     }
 
-    // 言葉を空色にわずかに馴染ませた小さな紙片に書く（真っ白＋真っ黒で浮かないように）
     function buildPaperSheet(text, W, avg) {
       const dpr = window.devicePixelRatio || 1;
-      const pw = Math.round(Math.min(186, W * 0.5));
+      const pw = Math.round(Math.min(200, Math.max(164, W * 0.46)));
       const pad = 14;
       const charLen = Array.from(text).length;
       const fontSize = charLen > 50 ? 12 : 12.5;
@@ -1462,7 +1408,7 @@ export function renderHomePage(): string {
       pc.height = Math.round(ph * dpr);
       const p = pc.getContext('2d');
       p.scale(dpr, dpr);
-      p.fillStyle = 'rgba(' + paperRgb[0] + ',' + paperRgb[1] + ',' + paperRgb[2] + ',0.88)';
+      p.fillStyle = 'rgba(' + paperRgb[0] + ',' + paperRgb[1] + ',' + paperRgb[2] + ',0.9)';
       p.fillRect(0, 0, pw, ph);
       p.strokeStyle = 'rgba(0, 0, 0, 0.06)';
       p.lineWidth = 1;
@@ -1477,12 +1423,11 @@ export function renderHomePage(): string {
         canvas: pc,
         pw,
         ph,
-        backColor: 'rgba(' + backRgb[0] + ',' + backRgb[1] + ',' + backRgb[2] + ',0.9)',
-        flapColor: 'rgba(' + flapRgb[0] + ',' + flapRgb[1] + ',' + flapRgb[2] + ',0.92)',
+        backColor: 'rgba(' + backRgb[0] + ',' + backRgb[1] + ',' + backRgb[2] + ',0.92)',
+        flapColor: 'rgba(' + flapRgb[0] + ',' + flapRgb[1] + ',' + flapRgb[2] + ',0.94)',
       };
     }
 
-    // 引っ張り量 p（0〜1）に応じて、紙が3段階でゆっくり折られていく様子を描く
     function drawFoldingPaper(ctx, s, x, y, p, aim) {
       const pc = s.paper.canvas;
       const pw = s.paper.pw;
@@ -1494,7 +1439,6 @@ export function renderHomePage(): string {
       if (fade <= 0.01) return;
 
       const shrink = lerp(1, 0.88, f1 * 0.5 + f2 * 0.5) * lerp(1, 44 / ph, f3);
-      // 最初はほんの少し傾け（-1.5°）、折れるにつれて飛ぶ方向へ自然に向く
       const idleTilt = -0.026;
       const tilt = lerp(idleTilt, aim + Math.PI / 2, f2);
       const halfW = pw / 2;
@@ -1507,12 +1451,10 @@ export function renderHomePage(): string {
       ctx.scale(shrink * (1 - 0.52 * f3), shrink);
 
       if (f2 <= 0) {
-        // 1段階目：縦の中心線で半分に折る（右半分が裏返って左に重なる）
         ctx.translate((pw / 4) * f1, 0);
-
         ctx.save();
-        ctx.shadowColor = 'rgba(0, 0, 0, 0.12)';
-        ctx.shadowBlur = 8;
+        ctx.shadowColor = 'rgba(0, 0, 0, 0.14)';
+        ctx.shadowBlur = 10;
         ctx.shadowOffsetY = 2;
         ctx.drawImage(pc, 0, 0, pc.width / 2, pc.height, -halfW, -halfH, halfW, ph);
         ctx.restore();
@@ -1522,8 +1464,8 @@ export function renderHomePage(): string {
         ctx.scale(sx, 1);
         if (sx > 0) {
           if (f1 < 0.02) {
-            ctx.shadowColor = 'rgba(0, 0, 0, 0.12)';
-            ctx.shadowBlur = 8;
+            ctx.shadowColor = 'rgba(0, 0, 0, 0.14)';
+            ctx.shadowBlur = 10;
             ctx.shadowOffsetY = 2;
           }
           ctx.drawImage(pc, pc.width / 2, 0, pc.width / 2, pc.height, 0, -halfH, halfW, ph);
@@ -1548,7 +1490,6 @@ export function renderHomePage(): string {
         ctx.lineTo(0, halfH);
         ctx.stroke();
       } else {
-        // 2〜3段階目：上の両角を中心線へ折り込み、先を尖らせる
         const w2 = pw / 4;
         const d = f2 * w2;
         ctx.shadowColor = 'rgba(0, 0, 0, 0.12)';
@@ -1578,14 +1519,12 @@ export function renderHomePage(): string {
           ctx.fill();
           ctx.stroke();
         }
-
         ctx.strokeStyle = 'rgba(0, 0, 0, 0.1)';
         ctx.beginPath();
         ctx.moveTo(0, -halfH + d * 0.6);
         ctx.lineTo(0, halfH);
         ctx.stroke();
       }
-
       ctx.restore();
     }
 
@@ -1598,10 +1537,8 @@ export function renderHomePage(): string {
       const hud = document.getElementById('swipeHud');
       const fill = document.getElementById('progressFill');
 
-      document.getElementById('releaseForm').classList.add('hidden');
       document.getElementById('afterPanel').classList.remove('visible');
       document.getElementById('afterMessage').classList.remove('visible');
-      document.getElementById('cancelStageBtn').classList.add('visible');
       stage.classList.add('interactive');
       hud.classList.add('visible');
       fill.style.width = '0%';
@@ -1615,7 +1552,6 @@ export function renderHomePage(): string {
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
       drawContrailRemnants(spot);
-
       const avg = samplePhotoColor(document.getElementById('stageImg'));
       const palette = getPlanePalette(spot.kind);
 
@@ -1645,7 +1581,6 @@ export function renderHomePage(): string {
         launchY: H * 0.7,
         planeTrail: [],
       };
-
       requestAnimationFrame(renderPlaneFrame);
     }
 
@@ -1683,7 +1618,6 @@ export function renderHomePage(): string {
       ctx.shadowBlur = blendToSky < 0.8 ? 10 : 3;
       ctx.shadowOffsetY = 1.5;
 
-      // 翼を約68%サイズ・鋭めのシルエットに調整
       ctx.beginPath();
       ctx.moveTo(22, 0);
       ctx.lineTo(-17, -10);
@@ -1707,7 +1641,6 @@ export function renderHomePage(): string {
       ctx.closePath();
       ctx.fillStyle = 'rgba(' + wr + ',' + wg + ',' + wb + ',0.86)';
       ctx.fill();
-
       ctx.restore();
     }
 
@@ -1741,7 +1674,6 @@ export function renderHomePage(): string {
       const bottomY = Math.max(topY + 40, Math.min(H * 0.7, H - 170));
 
       if (s.phase === 'pull') {
-        // 急に引っ張っても一瞬で折り終わらないよう、視覚上の進み具合をゆっくり追従させる
         const targetP = foldClamp(s.pullY / maxPull);
         s.visualP += (targetP - s.visualP) * (s.launchPending ? 0.08 : 0.095);
         if (Math.abs(targetP - s.visualP) < 0.002) s.visualP = targetP;
@@ -1755,7 +1687,6 @@ export function renderHomePage(): string {
           return;
         }
 
-        // 折りの段階が進むたびに軽く振動（対応端末のみ）
         const foldStage = p >= 0.92 ? 3 : p >= 0.72 ? 2 : p >= 0.38 ? 1 : 0;
         if (foldStage > s.foldStage && navigator.vibrate) navigator.vibrate(8);
         s.foldStage = foldStage;
@@ -1770,7 +1701,6 @@ export function renderHomePage(): string {
         s.curY = y;
         const aimAngle = Math.atan2(-(120 + p * 80), -s.pullX * 1.25);
 
-        // 折り終わりが近づいたら、紙飛行機の先端（頂点）から飛ぶ方向へまっすぐ点線ガイドを出す
         if (p > 0.7) {
           const guideAlpha = ((p - 0.7) / 0.3) * 0.6;
           const noseDist = 22 * 0.95 + 2;
@@ -1792,14 +1722,12 @@ export function renderHomePage(): string {
           ctx.restore();
         }
 
-        // 紙に書いた言葉 → 半分に折る → 角を折る → 紙飛行機
         drawFoldingPaper(ctx, s, x, y, p, aimAngle);
         const planeAlpha = foldEase((p - 0.78) / 0.2);
         if (planeAlpha > 0.01) {
           drawSleekPlane(ctx, x, y, aimAngle, 0.95, planeAlpha, 0, avg, palette);
         }
 
-        // 未操作時の控えめな引っ張りヒント（紙のすぐ下）
         if (!s.dragging && !s.autoFinishing && p < 0.02) {
           const pulse = (now % 1700) / 1700;
           const hintAlpha = Math.sin(pulse * Math.PI) * 0.62;
@@ -1889,7 +1817,6 @@ export function renderHomePage(): string {
       requestAnimationFrame(renderPlaneFrame);
     }
 
-    // ポインター操作
     const canvasStageEl = document.getElementById('canvasStage');
     function getStagePoint(e) {
       const rect = canvasStageEl.getBoundingClientRect();
@@ -1905,7 +1832,6 @@ export function renderHomePage(): string {
       const pos = getStagePoint(e);
       s.dragging = true;
       s.springBack = false;
-      // 戻り途中から掴み直しても紙が跳ねないよう、現在の引っ張り量を基準に含める
       s.pullStartPos = { x: pos.x - s.pullX, y: pos.y - s.pullY };
       try { canvasStageEl.setPointerCapture(e.pointerId); } catch {}
     });
@@ -1918,8 +1844,6 @@ export function renderHomePage(): string {
       const maxPull = getMaxPull(s.H);
       s.pullX = Math.max(-100, Math.min(100, pos.x - start.x));
       s.pullY = Math.max(-30, Math.min(maxPull * 1.05, pos.y - start.y));
-      const power = Math.min(1, Math.max(0, s.pullY) / maxPull);
-      document.getElementById('progressFill').style.width = Math.round(power * 100) + '%';
     });
 
     function finishPointerDrag() {
@@ -1931,11 +1855,9 @@ export function renderHomePage(): string {
 
       const maxPull = getMaxPull(s.H);
       if (s.pullY >= maxPull * 0.85) {
-        // 十分に引っ張って離したら、残りの折り演出を最後までゆっくり見せてから飛び立つ
         s.pullY = maxPull;
         s.launchPending = true;
       } else {
-        // 途中で離すと紙がゆっくり開いて元に戻る
         s.springBack = true;
       }
     }
@@ -1945,11 +1867,8 @@ export function renderHomePage(): string {
 
     document.getElementById('autoFinishBtn').addEventListener('click', (e) => {
       e.stopPropagation();
-      if (activeSession && stageState === 'interactive') {
-        activeSession.autoFinishing = true;
-      }
+      if (activeSession && stageState === 'interactive') activeSession.autoFinishing = true;
     });
-
     document.getElementById('cancelStageBtn').addEventListener('click', (e) => {
       e.stopPropagation();
       resetToIdle();
@@ -1974,10 +1893,32 @@ export function renderHomePage(): string {
       const res = await fetch('/api/spots');
       const data = await res.json();
       allSpots = data.spots || [];
-      if (pickRandom) {
-        currentIndex = pickRandomIndex(getFilteredSpots());
-      }
+      if (pickRandom) currentIndex = pickRandomIndex(getFilteredSpots());
       renderStage();
+    }
+
+    function encodeSourceToPhoto(source, srcW, srcH) {
+      const maxSide = 1600;
+      const scale = Math.min(1, maxSide / Math.max(srcW, srcH));
+      const outW = Math.max(1, Math.round(srcW * scale));
+      const outH = Math.max(1, Math.round(srcH * scale));
+      const canvas = document.createElement('canvas');
+      canvas.width = outW;
+      canvas.height = outH;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(source, 0, 0, outW, outH);
+
+      // 上半分（空がある領域）のみの色から空の種類を自動判定
+      const sampleH = Math.max(1, Math.round(outH * 0.5));
+      const data = ctx.getImageData(0, 0, outW, sampleH).data;
+      let r = 0, g = 0, b = 0, n = 0;
+      for (let i = 0; i < data.length; i += 24) {
+        r += data[i]; g += data[i + 1]; b += data[i + 2]; n++;
+      }
+      return {
+        dataUrl: canvas.toDataURL('image/jpeg', 0.82),
+        rgb: { r: Math.round(r / n), g: Math.round(g / n), b: Math.round(b / n) },
+      };
     }
 
     function processPhoto(file) {
@@ -1987,42 +1928,82 @@ export function renderHomePage(): string {
         reader.onload = () => {
           const img = new Image();
           img.onerror = reject;
-          img.onload = () => {
-            // 9:16 の縦長で中央を切り抜く（横長写真の拡大ぼやけを防ぐ）
-            const targetRatio = 9 / 16;
-            const imgRatio = img.width / img.height;
-            let sx = 0, sy = 0, sw = img.width, sh = img.height;
-            if (imgRatio > targetRatio) {
-              sw = img.height * targetRatio;
-              sx = (img.width - sw) / 2;
-            } else {
-              sh = img.width / targetRatio;
-              sy = (img.height - sh) / 2;
-            }
-            const outW = Math.min(1080, Math.round(sw));
-            const outH = Math.round(outW / targetRatio);
-            const canvas = document.createElement('canvas');
-            canvas.width = outW; canvas.height = outH;
-            const ctx = canvas.getContext('2d');
-            ctx.drawImage(img, sx, sy, sw, sh, 0, 0, outW, outH);
-
-            // 風景写真（下部に木々・海・街並み等）でも空の種類を正しく判定できるよう、上半分のみの色を平均する
-            const sampleH = Math.max(1, Math.round(outH * 0.5));
-            const data = ctx.getImageData(0, 0, outW, sampleH).data;
-            let r = 0, g = 0, b = 0, n = 0;
-            for (let i = 0; i < data.length; i += 24) {
-              r += data[i]; g += data[i + 1]; b += data[i + 2]; n++;
-            }
-            resolve({
-              dataUrl: canvas.toDataURL('image/jpeg', 0.8),
-              rgb: { r: Math.round(r / n), g: Math.round(g / n), b: Math.round(b / n) },
-            });
-          };
+          img.onload = () => resolve(encodeSourceToPhoto(img, img.width, img.height));
           img.src = reader.result;
         };
         reader.readAsDataURL(file);
       });
     }
+
+    async function applyPreparedPhoto(dataUrl, rgb) {
+      uploadImageDataUrl = dataUrl;
+      uploadDetectedRgb = rgb;
+      const img = document.getElementById('previewImg');
+      img.src = dataUrl;
+      img.classList.add('visible');
+
+      const res = await fetch('/api/classify', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ rgb }),
+      });
+      const data = await res.json();
+      if (data.kind) {
+        selectUploadKind(data.kind);
+        document.getElementById('detectStatus').textContent =
+          'EXIF削除済み ・ 自動判定：' + (SKY_LABELS[data.kind] || data.kind);
+      }
+      document.getElementById('darkWarn').classList.toggle('visible', Boolean(data.tooDark));
+    }
+
+    function stopCamera() {
+      if (cameraStream) {
+        cameraStream.getTracks().forEach((t) => t.stop());
+        cameraStream = null;
+      }
+      const video = document.getElementById('cameraVideo');
+      video.srcObject = null;
+      document.getElementById('cameraBox').classList.remove('open');
+    }
+
+    document.getElementById('startCameraBtn').addEventListener('click', async () => {
+      const errEl = document.getElementById('cameraError');
+      errEl.textContent = '';
+      errEl.classList.remove('visible');
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        errEl.textContent = 'この環境ではカメラを起動できません。「写真を選ぶ」をお使いください。';
+        errEl.classList.add('visible');
+        return;
+      }
+      try {
+        stopCamera();
+        cameraStream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: 'environment' } },
+          audio: false,
+        });
+        const video = document.getElementById('cameraVideo');
+        video.srcObject = cameraStream;
+        document.getElementById('cameraBox').classList.add('open');
+      } catch {
+        errEl.textContent = 'カメラの利用が許可されませんでした。ブラウザ設定を確認するか、「写真を選ぶ」をお使いください。';
+        errEl.classList.add('visible');
+      }
+    });
+
+    document.getElementById('stopCameraBtn').addEventListener('click', stopCamera);
+
+    document.getElementById('capturePhotoBtn').addEventListener('click', async () => {
+      const video = document.getElementById('cameraVideo');
+      if (!video.videoWidth || !video.videoHeight) return;
+      const { dataUrl, rgb } = encodeSourceToPhoto(video, video.videoWidth, video.videoHeight);
+      stopCamera();
+      document.getElementById('fileNameLabel').textContent = 'カメラで撮影';
+      try {
+        await applyPreparedPhoto(dataUrl, rgb);
+      } catch {
+        alert('画像の処理に失敗しました。');
+      }
+    });
 
     function selectUploadKind(kind) {
       uploadKind = kind;
@@ -2031,7 +2012,6 @@ export function renderHomePage(): string {
       });
     }
 
-    // 初回案内
     if (!localStorage.getItem(KEY_INTRO_SEEN)) {
       document.getElementById('introBanner').classList.add('visible');
     }
@@ -2040,7 +2020,6 @@ export function renderHomePage(): string {
       document.getElementById('introBanner').classList.remove('visible');
     });
 
-    // 音トグル
     const soundBtn = document.getElementById('soundToggleBtn');
     soundBtn.addEventListener('click', () => {
       soundEnabled = !soundEnabled;
@@ -2050,7 +2029,6 @@ export function renderHomePage(): string {
       if (soundEnabled) playConfirmChime();
     });
 
-    // フィルター・移動
     document.querySelectorAll('#kindFilters .chip').forEach((chip) => {
       chip.addEventListener('click', () => {
         filterKind = chip.dataset.kind;
@@ -2067,14 +2045,16 @@ export function renderHomePage(): string {
       currentIndex = pickRandomIndex(list, currentIndex % list.length);
       renderStage();
     }
-
     document.getElementById('nextSpotBtn').addEventListener('click', moveNextSpot);
     document.getElementById('afterNextSpotBtn').addEventListener('click', moveNextSpot);
     document.getElementById('afterWriteAgainBtn').addEventListener('click', resetToIdle);
 
-    document.getElementById('toggleStripBtn').addEventListener('click', () => {
-      document.getElementById('spotStrip').classList.toggle('open');
+    document.getElementById('openStripBtn').addEventListener('click', () => {
       renderStrip();
+      document.getElementById('stripModal').classList.add('open');
+    });
+    document.getElementById('closeStripBtn').addEventListener('click', () => {
+      document.getElementById('stripModal').classList.remove('open');
     });
 
     document.getElementById('lastSpotBtn').addEventListener('click', () => {
@@ -2119,7 +2099,6 @@ export function renderHomePage(): string {
       startPaperPlaneSession(text, spot);
     });
 
-    // 三点リーダーメニュー
     const moreBtn = document.getElementById('stageMoreBtn');
     const moreMenu = document.getElementById('stageMoreMenu');
     moreBtn.addEventListener('click', (e) => {
@@ -2138,25 +2117,21 @@ export function renderHomePage(): string {
       document.getElementById('reportModal').classList.add('open');
     });
 
-    // 自分の空モーダル
     function renderMySpotsModal() {
       const listEl = document.getElementById('mySpotsList');
       listEl.innerHTML = '';
       const myIds = getMySpotIds();
       const mine = allSpots.filter((s) => myIds.includes(s.id));
-
       if (!mine.length) {
         listEl.textContent = 'まだこの端末から投稿した空がありません。';
         return;
       }
-
       mine.forEach((spot) => {
         const row = document.createElement('div');
         row.className = 'my-spot-row';
         const img = document.createElement('img');
         img.src = spot.imageUrl;
-        img.alt = spot.area;
-
+        img.alt = formatSpotArea(spot);
         const info = document.createElement('div');
         info.className = 'my-spot-info';
         const title = document.createElement('div');
@@ -2164,19 +2139,16 @@ export function renderHomePage(): string {
           ? formatSpotArea(spot) + '・' + spot.sceneTag + 'の空'
           : formatSpotArea(spot) + 'の空';
         title.textContent = prefix + '（' + (SKY_LABELS[spot.kind] || '空') + '・' + spot.fuzzyTime + '）';
-
         const count = document.createElement('div');
         count.className = 'my-spot-count';
         count.textContent =
           spot.releaseCount > 0
             ? 'ここから ' + spot.releaseCount + ' 機の紙飛行機が飛び立ちました'
-            : 'まだ誰も手放していません（ここで自分でも使えます）';
-
+            : 'まだ誰も手放していません';
         info.appendChild(title);
         info.appendChild(count);
         row.appendChild(img);
         row.appendChild(info);
-
         row.addEventListener('click', () => {
           document.getElementById('mySpotsModal').classList.remove('open');
           filterKind = 'all';
@@ -2201,13 +2173,14 @@ export function renderHomePage(): string {
       document.getElementById('mySpotsModal').classList.remove('open');
     });
 
-    // 投稿モーダル
+    function closeUploadModal() {
+      stopCamera();
+      document.getElementById('uploadModal').classList.remove('open');
+    }
     document.getElementById('openUploadBtn').addEventListener('click', () => {
       document.getElementById('uploadModal').classList.add('open');
     });
-    document.getElementById('closeUploadBtn').addEventListener('click', () => {
-      document.getElementById('uploadModal').classList.remove('open');
-    });
+    document.getElementById('closeUploadBtn').addEventListener('click', closeUploadModal);
     document.getElementById('closeReportBtn').addEventListener('click', () => {
       document.getElementById('reportModal').classList.remove('open');
     });
@@ -2230,30 +2203,14 @@ export function renderHomePage(): string {
       const file = e.target.files?.[0];
       const nameEl = document.getElementById('fileNameLabel');
       if (!file) {
-        nameEl.textContent = '選択されていません';
+        nameEl.textContent = '';
         return;
       }
+      stopCamera();
       nameEl.textContent = file.name;
       try {
         const { dataUrl, rgb } = await processPhoto(file);
-        uploadImageDataUrl = dataUrl;
-        uploadDetectedRgb = rgb;
-        const img = document.getElementById('previewImg');
-        img.src = dataUrl;
-        img.classList.add('visible');
-
-        const res = await fetch('/api/classify', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ rgb }),
-        });
-        const data = await res.json();
-        if (data.kind) {
-          selectUploadKind(data.kind);
-          document.getElementById('detectStatus').textContent =
-            'EXIF削除済み ・ 自動判定：' + (SKY_LABELS[data.kind] || data.kind);
-        }
-        document.getElementById('darkWarn').classList.toggle('visible', Boolean(data.tooDark));
+        await applyPreparedPhoto(dataUrl, rgb);
       } catch {
         alert('画像の読み込みに失敗しました。');
       }
@@ -2262,7 +2219,7 @@ export function renderHomePage(): string {
     document.getElementById('uploadForm').addEventListener('submit', async (e) => {
       e.preventDefault();
       if (!uploadImageDataUrl) {
-        alert('空の写真を選択してください。');
+        alert('空の写真を撮影または選択してください。');
         return;
       }
       const btn = document.getElementById('uploadSubmitBtn');
@@ -2291,12 +2248,12 @@ export function renderHomePage(): string {
         document.getElementById('uploadForm').reset();
         syncCountryFieldVisibility();
         document.getElementById('previewImg').classList.remove('visible');
-        document.getElementById('fileNameLabel').textContent = '選択されていません';
-        document.getElementById('detectStatus').textContent = '写真を選ぶと、色から空の種類を自動判定します。';
+        document.getElementById('fileNameLabel').textContent = '';
+        document.getElementById('detectStatus').textContent = '撮影または選択すると、上半分（空）の色から種類を自動判定します。';
         document.getElementById('darkWarn').classList.remove('visible');
         selectUploadKind(null);
         uploadImageDataUrl = null;
-        document.getElementById('uploadModal').classList.remove('open');
+        closeUploadModal();
         filterKind = 'all';
         currentIndex = 0;
         document.querySelectorAll('#kindFilters .chip').forEach((c) =>
@@ -2338,6 +2295,15 @@ export function renderHomePage(): string {
         );
         await fetchSpots();
       }
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape') return;
+      moreMenu.classList.remove('open');
+      closeUploadModal();
+      document.getElementById('stripModal').classList.remove('open');
+      document.getElementById('mySpotsModal').classList.remove('open');
+      document.getElementById('reportModal').classList.remove('open');
     });
 
     fetchSpots({ pickRandom: true });
