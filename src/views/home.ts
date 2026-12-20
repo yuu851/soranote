@@ -1448,7 +1448,7 @@ export function renderHomePage(): string {
       const f3 = foldEase((p - 0.72) / 0.23);
       if (p >= 0.95) return;
 
-      const shrink = lerp(1, 0.88, f1 * 0.5 + f2 * 0.5) * lerp(1, 40 / ph, f3);
+      const shrink = lerp(1, 0.88, f1 * 0.5 + f2 * 0.5) * lerp(1, 37 / ph, f3);
       const idleTilt = -0.026;
       const tilt = lerp(idleTilt, aim + Math.PI / 2, f2);
       const halfW = pw / 2;
@@ -1458,7 +1458,7 @@ export function renderHomePage(): string {
       ctx.globalAlpha = 1;
       ctx.translate(x, y);
       ctx.rotate(tilt);
-      ctx.scale(shrink * (1 - 0.52 * f3), shrink);
+      ctx.scale(shrink * (1 - 0.68 * f3), shrink);
 
       if (f2 <= 0) {
         ctx.translate((pw / 4) * f1, 0);
@@ -1503,8 +1503,8 @@ export function renderHomePage(): string {
         const w2 = pw / 4;
         const d = f2 * w2;
         // 最終段階（f3）で底辺の両端を少し内へ絞り、飛ぶ紙飛行機の尾翼シルエットへ滑らかに繋ぐ
-        const tailNotch = f3 * (ph * 0.16);
-        const wingPinch = f3 * (w2 * 0.32);
+        const tailNotch = f3 * (ph * 0.2);
+        const wingPinch = f3 * (w2 * 0.08);
         ctx.shadowColor = 'rgba(0, 0, 0, 0.12)';
         ctx.shadowBlur = 8;
         ctx.shadowOffsetY = 2;
