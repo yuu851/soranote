@@ -1381,7 +1381,7 @@ export function renderHomePage(): string {
     }
 
     function getMaxPull(H) {
-      return Math.max(150, Math.min(340, H * 0.4));
+      return Math.max(120, Math.min(250, H * 0.3));
     }
     function foldClamp(v) { return Math.max(0, Math.min(1, v)); }
     function foldEase(v) { const t = foldClamp(v); return t * t * (3 - 2 * t); }
@@ -1521,6 +1521,15 @@ export function renderHomePage(): string {
         ctx.fill();
 
         ctx.shadowColor = 'transparent';
+        // 紙を折り込んだ後も、完成直前まで言葉が内側からうっすら透けて見えるようにする
+        const ghostAlpha = Math.max(0, 0.44 * (1 - f2 * 0.45) * (1 - f3 * 0.88));
+        if (ghostAlpha > 0.02) {
+          ctx.save();
+          ctx.clip();
+          ctx.globalAlpha = ghostAlpha;
+          ctx.drawImage(pc, 0, 0, pc.width / 2, pc.height, -w2, -halfH, w2 * 2, ph);
+          ctx.restore();
+        }
         ctx.fillStyle = s.paper.flapColor;
         ctx.strokeStyle = 'rgba(0, 0, 0, 0.07)';
         ctx.lineWidth = 1;
@@ -1672,7 +1681,7 @@ export function renderHomePage(): string {
       const fillEl = document.getElementById('progressFill');
 
       if (s.autoFinishing && stageState === 'interactive') {
-        s.pullY = Math.min(maxPull, Math.max(0, s.pullY) + maxPull / 160);
+        s.pullY = Math.min(maxPull, Math.max(0, s.pullY) + maxPull / 140);
         s.launchPending = s.pullY >= maxPull;
       }
 
