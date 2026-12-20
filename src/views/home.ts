@@ -427,8 +427,9 @@ export function renderHomePage(): string {
       border: none;
       background: transparent;
       font-size: 16px;
-      line-height: 1.45;
-      font-family: inherit;
+      line-height: 1.5;
+      font-family: "Shippori Mincho", "Hiragino Mincho ProN", "Yu Mincho", "YuMincho", "Noto Serif JP", serif;
+      letter-spacing: 0.04em;
       color: #ffffff;
       resize: none;
       min-height: 44px;
