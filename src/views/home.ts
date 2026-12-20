@@ -225,9 +225,8 @@ export function renderHomePage(): string {
     /* 空のステージ（ショート動画風の縦長 9:16 フレーム） */
     .canvas-stage {
       position: relative;
-      width: auto;
-      max-width: min(400px, 100%);
-      height: clamp(320px, 56vh, 540px);
+      width: min(360px, calc(58dvh * 9 / 16), 100%);
+      height: auto;
       margin: 0 auto;
       aspect-ratio: 9 / 16;
       background: #ececec;
@@ -235,22 +234,23 @@ export function renderHomePage(): string {
       user-select: none;
       -webkit-user-select: none;
     }
-    /* PCでは左に縦長9:16の空・右に場所情報と入力欄の2カラム配置にして余白と細さを解消 */
+    /* PCでは左に大きめの縦長9:16の空・右に場所情報と入力欄の2カラム配置 */
     @media (min-width: 720px) {
       .stage-card {
         display: grid;
-        grid-template-columns: auto minmax(280px, 1fr);
+        grid-template-columns: auto minmax(260px, 1fr);
         grid-template-rows: 1fr auto auto 1fr;
-        column-gap: 36px;
-        max-width: 780px;
+        column-gap: 40px;
+        max-width: 820px;
         margin: 8px auto 0;
         align-items: stretch;
       }
       .canvas-stage {
         grid-column: 1;
         grid-row: 1 / 5;
-        height: min(68vh, 580px);
-        max-width: 340px;
+        height: min(72vh, 620px);
+        width: calc(min(72vh, 620px) * 9 / 16);
+        max-width: 380px;
         margin: 0;
       }
       .stage-card .place-bar {
@@ -286,8 +286,9 @@ export function renderHomePage(): string {
       body.stage-active .canvas-stage {
         grid-column: 1;
         grid-row: 1;
-        height: min(76vh, 660px);
-        max-width: min(440px, 100%);
+        height: min(78vh, 680px);
+        width: calc(min(78vh, 680px) * 9 / 16);
+        max-width: min(420px, 100%);
       }
     }
     .canvas-stage.interactive {
@@ -616,10 +617,8 @@ export function renderHomePage(): string {
       header { padding: 14px 16px 10px; }
       main { padding: 12px 16px 40px; }
       .canvas-stage {
-        width: auto;
-        max-width: 100%;
-        height: min(58dvh, 540px);
-        min-height: 280px;
+        width: min(340px, calc(58dvh * 9 / 16), 100%);
+        height: auto;
         aspect-ratio: 9 / 16;
         margin: 0 auto;
       }
