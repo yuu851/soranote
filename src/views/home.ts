@@ -50,9 +50,11 @@ export function renderHomePage(): string {
     :root {
       --bg: #ffffff;
       --subtle: #fafafa;
-      --text: #111111;
+      --text: #171717;
       --muted: #737373;
       --border: #e5e5e5;
+      --accent: #171717;
+      --accent-hover: #2f2f2f;
       --danger: #b91c1c;
     }
     * { box-sizing: border-box; }
@@ -98,30 +100,32 @@ export function renderHomePage(): string {
       flex-wrap: wrap;
     }
     .primary-btn {
-      background: var(--text);
+      background: var(--accent);
       color: #ffffff;
-      border: 1px solid var(--text);
+      border: 1px solid var(--accent);
       padding: 8px 16px;
-      border-radius: 999px;
-      font-size: 0.83rem;
+      border-radius: 4px;
+      font-size: 0.82rem;
+      letter-spacing: 0.02em;
       cursor: pointer;
+      transition: background 0.18s ease, border-color 0.18s ease;
     }
-    .primary-btn:hover { background: #262626; }
+    .primary-btn:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
     .primary-btn:disabled { opacity: 0.45; cursor: not-allowed; }
 
     .ghost-btn {
-      background: var(--bg);
+      background: transparent;
       color: var(--text);
       border: 1px solid var(--border);
-      padding: 7px 13px;
-      border-radius: 999px;
+      padding: 7px 12px;
+      border-radius: 4px;
       font-size: 0.78rem;
       cursor: pointer;
     }
     .ghost-btn:hover { background: var(--subtle); border-color: #a3a3a3; }
     .ghost-btn.active {
-      border-color: var(--text);
-      background: #f5f5f5;
+      border-color: var(--accent);
+      color: var(--accent);
       font-weight: 600;
     }
 
@@ -167,38 +171,42 @@ export function renderHomePage(): string {
     }
     .filter-group {
       display: flex;
-      gap: 6px;
+      gap: 14px;
       flex-wrap: wrap;
+      align-items: center;
     }
     .chip {
-      border: 1px solid var(--border);
-      background: var(--bg);
+      border: none;
+      border-bottom: 1.5px solid transparent;
+      background: transparent;
       color: var(--muted);
-      padding: 5px 13px;
-      border-radius: 999px;
-      font-size: 0.8rem;
+      padding: 4px 2px;
+      border-radius: 0;
+      font-size: 0.82rem;
       cursor: pointer;
+      transition: color 0.16s ease, border-color 0.16s ease;
     }
+    .chip:hover { color: var(--text); }
     .chip.active {
-      border-color: var(--text);
-      background: var(--text);
-      color: #ffffff;
+      border-bottom-color: var(--accent);
+      color: var(--text);
+      font-weight: 600;
     }
 
-    /* メインカード */
+    /* メイン領域（外枠カードを外し、写真と演出を主役にする） */
     .stage-card {
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      overflow: hidden;
-      background: var(--bg);
+      border: none;
+      border-radius: 0;
+      overflow: visible;
+      background: transparent;
     }
     .place-bar {
       display: flex;
       justify-content: space-between;
-      align-items: center;
-      padding: 13px 18px;
-      border-bottom: 1px solid var(--border);
-      font-size: 0.82rem;
+      align-items: baseline;
+      padding: 8px 0 10px;
+      border-bottom: none;
+      font-size: 0.8rem;
       color: var(--muted);
       flex-wrap: wrap;
       gap: 6px;
@@ -249,7 +257,10 @@ export function renderHomePage(): string {
       pointer-events: none;
       -webkit-user-drag: none;
       z-index: 1;
+      opacity: 0;
+      transition: opacity 0.35s ease;
     }
+    .stage-photo.loaded { opacity: 1; }
     .stage-overlay {
       position: absolute;
       inset: 0;
@@ -280,12 +291,12 @@ export function renderHomePage(): string {
       gap: 8px;
     }
     .pill {
-      background: rgba(0, 0, 0, 0.34);
-      backdrop-filter: blur(6px);
-      color: #ffffff;
-      padding: 4px 10px;
-      border-radius: 999px;
-      font-size: 0.74rem;
+      background: none;
+      color: rgba(255, 255, 255, 0.94);
+      padding: 2px 0;
+      font-size: 0.76rem;
+      letter-spacing: 0.08em;
+      text-shadow: 0 1px 6px rgba(0, 0, 0, 0.55);
     }
     .cancel-stage-btn {
       display: none;
@@ -608,14 +619,15 @@ export function renderHomePage(): string {
     }
     .strip-toggle-btn {
       background: transparent;
-      border: 1px solid var(--border);
+      border: none;
+      border-bottom: 1px solid var(--border);
       color: var(--muted);
-      padding: 7px 16px;
-      border-radius: 999px;
+      padding: 6px 4px;
+      border-radius: 0;
       font-size: 0.78rem;
       cursor: pointer;
     }
-    .strip-toggle-btn:hover { color: var(--text); border-color: #a3a3a3; }
+    .strip-toggle-btn:hover { color: var(--text); border-bottom-color: var(--accent); }
     .spot-strip {
       margin-top: 14px;
       display: none;
@@ -625,29 +637,29 @@ export function renderHomePage(): string {
     .spot-strip.open { display: grid; }
     .spot-thumb {
       position: relative;
-      border: 1.5px solid var(--border);
-      border-radius: 10px;
+      border: 1px solid var(--border);
+      border-radius: 4px;
       overflow: hidden;
       padding: 0;
       background: #f5f5f5;
       cursor: pointer;
       aspect-ratio: 9 / 16;
     }
-    .spot-thumb.active { border-color: var(--text); }
+    .spot-thumb.active { border: 2px solid var(--accent); }
     .spot-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
     .spot-thumb-badge {
       position: absolute;
-      left: 6px;
-      bottom: 6px;
-      max-width: calc(100% - 12px);
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      background: rgba(0, 0, 0, 0.52);
+      left: 0;
+      right: 0;
+      bottom: 0;
+      padding: 18px 6px 6px;
+      background: linear-gradient(180deg, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, 0.58) 100%);
       color: #fff;
       font-size: 0.66rem;
-      padding: 2px 7px;
-      border-radius: 999px;
+      line-height: 1.3;
+      text-align: left;
+      white-space: normal;
+      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.55);
     }
 
     /* 自分が投稿した空の一覧 */
@@ -1151,7 +1163,7 @@ export function renderHomePage(): string {
         }
 
         const grad = ctx.createLinearGradient(sx, sy, ex, ey);
-        const alphaBase = isNight ? 0.14 : 0.16;
+        const alphaBase = isNight ? 0.10 : 0.16;
         const rgb = isNight ? '220,232,255' : isSunset ? '255,232,214' : '255,255,255';
         grad.addColorStop(0, 'rgba(' + rgb + ',0)');
         grad.addColorStop(0.45, 'rgba(' + rgb + ',' + alphaBase + ')');
@@ -1162,10 +1174,10 @@ export function renderHomePage(): string {
         ctx.moveTo(sx, sy);
         ctx.quadraticCurveTo(cx1, cy1, ex, ey);
         ctx.strokeStyle = grad;
-        ctx.lineWidth = isNight ? 2.4 : 3.2;
+        ctx.lineWidth = isNight ? 2.8 : 3.2;
         ctx.lineCap = 'round';
-        ctx.shadowColor = isNight ? 'rgba(210,228,255,0.45)' : 'rgba(255,255,255,0.45)';
-        ctx.shadowBlur = isNight ? 7 : 6;
+        ctx.shadowColor = isNight ? 'rgba(210,228,255,0.4)' : 'rgba(255,255,255,0.45)';
+        ctx.shadowBlur = isNight ? 9 : 6;
         ctx.stroke();
 
         // 夜空だけ終点にごく淡い星のような余韻を添える
@@ -1246,8 +1258,9 @@ export function renderHomePage(): string {
       );
 
       if (!spot) {
+        stageImg.classList.remove('loaded');
         stageImg.removeAttribute('src');
-        kindPill.textContent = '--';
+        kindPill.textContent = '';
         placeMain.textContent = '該当する空がまだありません';
         placeSub.textContent = '';
         stageMetaMini.textContent = '';
@@ -1258,6 +1271,22 @@ export function renderHomePage(): string {
       }
 
       submitBtn.disabled = false;
+      stageImg.classList.remove('loaded');
+      stageImg.onload = () => {
+        stageImg.classList.add('loaded');
+        try {
+          const avg = samplePhotoColor(stageImg);
+          // 白背景上で読みやすいよう、写真の色を暗めに落ち着かせて差し色に使う
+          const r = Math.round(avg.r * 0.48);
+          const g = Math.round(avg.g * 0.48);
+          const b = Math.round(avg.b * 0.48);
+          const rh = Math.max(0, r - 18);
+          const gh = Math.max(0, g - 18);
+          const bh = Math.max(0, b - 18);
+          document.documentElement.style.setProperty('--accent', 'rgb(' + r + ',' + g + ',' + b + ')');
+          document.documentElement.style.setProperty('--accent-hover', 'rgb(' + rh + ',' + gh + ',' + bh + ')');
+        } catch {}
+      };
       stageImg.src = spot.imageUrl;
       kindPill.textContent = SKY_LABELS[spot.kind] || '空';
       const areaLabel = formatSpotArea(spot);
@@ -1298,11 +1327,14 @@ export function renderHomePage(): string {
 
         const img = document.createElement('img');
         img.src = spot.imageUrl;
-        img.alt = spot.area + 'の空';
+        img.alt = (spot.country || spot.area) + 'の空';
+        img.loading = 'lazy';
+        img.decoding = 'async';
 
         const badge = document.createElement('span');
         badge.className = 'spot-thumb-badge';
-        badge.textContent = (spot.country || spot.area) + '・' + (SKY_LABELS[spot.kind] || '空');
+        const shortLabel = (SKY_LABELS[spot.kind] || '空').replace('・朝焼け', '');
+        badge.textContent = shortLabel + ' / ' + (spot.country || spot.area);
 
         btn.appendChild(img);
         btn.appendChild(badge);
@@ -2331,6 +2363,14 @@ export function renderHomePage(): string {
         );
         await fetchSpots();
       }
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape') return;
+      document.getElementById('stageMoreMenu').classList.remove('open');
+      document.getElementById('uploadModal').classList.remove('open');
+      document.getElementById('mySpotsModal').classList.remove('open');
+      document.getElementById('reportModal').classList.remove('open');
     });
 
     fetchSpots({ pickRandom: true });
