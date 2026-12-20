@@ -1,7 +1,8 @@
 {
-  "name": "sora-note",
+  "name": "sora-to-tsuchi",
   "main": "src/worker.ts",
   "compatibility_date": "2025-01-01",
+  "compatibility_flags": ["nodejs_compat"],
   "assets": {
     "directory": "./public"
   }

@@ -64,11 +64,12 @@ export interface SupabaseEnv {
 const clientCache = new Map<string, SupabaseClient>();
 
 function resolveEnv(env?: SupabaseEnv): { url: string; key: string } {
-  const url = (env?.url ?? process.env.SUPABASE_URL ?? '').trim();
+  const nodeEnv = typeof process !== 'undefined' && process.env ? process.env : undefined;
+  const url = (env?.url ?? nodeEnv?.SUPABASE_URL ?? '').trim();
   const key = (
     env?.key ??
-    process.env.SUPABASE_SECRET_KEY ??
-    process.env.SUPABASE_SERVICE_ROLE_KEY ??
+    nodeEnv?.SUPABASE_SECRET_KEY ??
+    nodeEnv?.SUPABASE_SERVICE_ROLE_KEY ??
     ''
   ).trim();
   return { url, key };
