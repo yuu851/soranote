@@ -2103,50 +2103,60 @@ export function renderHomePage(): string {
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
       const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      const totalMs = prefersReduced ? 600 : 2200;
+      const totalMs = prefersReduced ? 600 : 2400;
       const startAt = performance.now();
       const rgb = spot.kind === 'night' ? '220,232,255' : spot.kind === 'sunset' ? '255,240,226' : '255,255,255';
-      const lines = [
-        { y0: 0.72, amp: 22, len: 0.34, delay: 0.0, w: 1.5 },
-        { y0: 0.56, amp: 18, len: 0.42, delay: 0.08, w: 1.9 },
-        { y0: 0.42, amp: 24, len: 0.36, delay: 0.14, w: 1.4 },
-        { y0: 0.64, amp: 14, len: 0.28, delay: 0.2, w: 1.2 },
-        { y0: 0.32, amp: 20, len: 0.38, delay: 0.12, w: 1.6 },
-        { y0: 0.48, amp: 16, len: 0.32, delay: 0.24, w: 1.3 },
+      // 手前（下・広め）から空の奥（上・消失点付近）へ吹き抜ける追い風の線
+      const vx = W * 0.5;
+      const vy = H * 0.12;
+      const streams = [
+        { x0: 0.14, delay: 0.0, w: 2.2, len: 0.24 },
+        { x0: 0.30, delay: 0.06, w: 1.9, len: 0.28 },
+        { x0: 0.44, delay: 0.12, w: 2.4, len: 0.30 },
+        { x0: 0.56, delay: 0.04, w: 2.0, len: 0.26 },
+        { x0: 0.70, delay: 0.15, w: 1.8, len: 0.27 },
+        { x0: 0.86, delay: 0.09, w: 2.2, len: 0.23 },
       ];
+
+      function pointAt(x0, z) {
+        // z: 0（手前・下）〜 1（空の奥・上）を遠近感付きで補間
+        const p = 1 - Math.pow(1 - z, 1.85);
+        return {
+          x: lerp(W * x0, vx, p * 0.82),
+          y: lerp(H * 0.94, vy, p),
+        };
+      }
 
       function frame(now) {
         if (stageState !== 'idle') return;
         const t = Math.min(1, (now - startAt) / totalMs);
         ctx.clearRect(0, 0, W, H);
 
-        for (const ln of lines) {
-          const lt = (t - ln.delay) / (1 - ln.delay);
+        for (const st of streams) {
+          const lt = (t - st.delay) / (1 - st.delay);
           if (lt <= 0 || lt >= 1) continue;
-          const ease = 1 - Math.pow(1 - lt, 2);
-          const alpha = Math.sin(lt * Math.PI) * 0.36;
-          const headX = lerp(-W * 0.15, W * 1.15, ease);
-          const tailX = headX - W * ln.len;
-          const baseY = H * ln.y0 - ease * H * 0.16;
+          const headZ = Math.min(1, lt * 1.15);
+          const tailZ = Math.max(0, headZ - st.len * (1 - lt * 0.45));
+          const a = pointAt(st.x0, tailZ);
+          const b = pointAt(st.x0, headZ);
+          const alpha = Math.sin(lt * Math.PI) * 0.4;
 
-          const grad = ctx.createLinearGradient(tailX, baseY, headX, baseY);
+          const grad = ctx.createLinearGradient(a.x, a.y, b.x, b.y);
           grad.addColorStop(0, 'rgba(' + rgb + ',0)');
           grad.addColorStop(0.55, 'rgba(' + rgb + ',' + alpha.toFixed(3) + ')');
           grad.addColorStop(1, 'rgba(' + rgb + ',0)');
 
           ctx.save();
           ctx.beginPath();
-          ctx.moveTo(tailX, baseY + Math.sin(ease * 3) * ln.amp * 0.4);
-          ctx.bezierCurveTo(
-            lerp(tailX, headX, 0.35),
-            baseY - ln.amp,
-            lerp(tailX, headX, 0.68),
-            baseY + ln.amp * 0.6,
-            headX,
-            baseY - ln.amp * 0.25
+          ctx.moveTo(a.x, a.y);
+          ctx.quadraticCurveTo(
+            lerp(a.x, b.x, 0.5) + (st.x0 - 0.5) * 18 * (1 - lt),
+            lerp(a.y, b.y, 0.5),
+            b.x,
+            b.y
           );
           ctx.strokeStyle = grad;
-          ctx.lineWidth = ln.w;
+          ctx.lineWidth = Math.max(0.6, st.w * (1 - lt * 0.65));
           ctx.lineCap = 'round';
           ctx.stroke();
           ctx.restore();
