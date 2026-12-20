@@ -70,12 +70,12 @@ export function renderHomePage(): string {
       -webkit-user-select: none;
     }
 
-    /* 最初から画面いっぱいに敷く空のステージ */
+    /* 最初から画面いっぱいに敷く空のステージ（キーボード表示時も背景の拡大ズレを防ぐ） */
     .canvas-stage {
       position: fixed;
       inset: 0;
       width: 100vw;
-      height: 100dvh;
+      height: 100svh;
       background: #141920;
       overflow: hidden;
       user-select: none;
@@ -107,10 +107,10 @@ export function renderHomePage(): string {
       inset: 0;
       background: linear-gradient(
         180deg,
-        rgba(0, 0, 0, 0.36) 0%,
+        rgba(0, 0, 0, 0.42) 0%,
         rgba(0, 0, 0, 0.06) 24%,
-        rgba(0, 0, 0, 0.04) 52%,
-        rgba(0, 0, 0, 0.62) 100%
+        rgba(0, 0, 0, 0.08) 50%,
+        rgba(0, 0, 0, 0.72) 100%
       );
       pointer-events: none;
       z-index: 2;
@@ -158,10 +158,16 @@ export function renderHomePage(): string {
       letter-spacing: 0.08em;
       color: #ffffff;
     }
+    .brand-sub {
+      margin: 2px 0 0;
+      font-size: 0.7rem;
+      color: rgba(255, 255, 255, 0.82);
+      letter-spacing: 0.02em;
+    }
     .place-main {
-      margin: 3px 0 0;
-      font-size: 0.8rem;
-      color: rgba(255, 255, 255, 0.92);
+      margin: 4px 0 0;
+      font-size: 0.78rem;
+      color: rgba(255, 255, 255, 0.94);
       letter-spacing: 0.03em;
       white-space: nowrap;
       overflow: hidden;
@@ -390,15 +396,15 @@ export function renderHomePage(): string {
       padding: 8px 10px;
       border: none;
       background: transparent;
-      font-size: 0.92rem;
-      line-height: 1.5;
+      font-size: 16px;
+      line-height: 1.45;
       font-family: inherit;
       color: #ffffff;
       resize: none;
       min-height: 44px;
-      max-height: 120px;
+      max-height: 112px;
     }
-    .release-row textarea::placeholder { color: rgba(255, 255, 255, 0.62); }
+    .release-row textarea::placeholder { color: rgba(255, 255, 255, 0.68); }
     .release-row textarea:focus { outline: none; }
     .release-error {
       display: none;
@@ -408,8 +414,9 @@ export function renderHomePage(): string {
     }
     .release-error.visible { display: block; }
     .release-hint {
-      font-size: 0.7rem;
-      color: rgba(255, 255, 255, 0.72);
+      font-size: 0.72rem;
+      color: rgba(255, 255, 255, 0.88);
+      text-shadow: 0 1px 6px rgba(0, 0, 0, 0.72);
       display: flex;
       justify-content: space-between;
       flex-wrap: wrap;
@@ -768,6 +775,7 @@ export function renderHomePage(): string {
   <header class="top-bar">
     <div class="brand">
       <h1>Sora Note</h1>
+      <p class="brand-sub">誰かの空に、紙飛行機で言葉を手放す場所</p>
       <p class="place-main" id="placeMain">空を読み込んでいます…</p>
       <p class="place-sub" id="placeSub"></p>
     </div>
@@ -1470,7 +1478,7 @@ export function renderHomePage(): string {
           }
           ctx.drawImage(pc, pc.width / 2, 0, pc.width / 2, pc.height, 0, -halfH, halfW, ph);
           ctx.shadowColor = 'transparent';
-          ctx.fillStyle = 'rgba(0, 0, 0, ' + ((1 - sx) * 0.14).toFixed(3) + ')';
+          ctx.fillStyle = 'rgba(0, 0, 0, ' + ((1 - sx) * 0.08).toFixed(3) + ')';
           ctx.fillRect(0, -halfH, halfW, ph);
         } else {
           ctx.shadowColor = 'rgba(0, 0, 0, 0.1)';
@@ -2305,6 +2313,22 @@ export function renderHomePage(): string {
       document.getElementById('mySpotsModal').classList.remove('open');
       document.getElementById('reportModal').classList.remove('open');
     });
+
+    // スマホでキーボードが出たときに下部ドックをキーボードの直上へ寄せ、空が上に見えるようにする
+    const bottomDockEl = document.querySelector('.bottom-dock');
+    function syncKeyboardOffset() {
+      if (!window.visualViewport || !bottomDockEl) return;
+      const kbHeight = Math.max(0, window.innerHeight - window.visualViewport.height - window.visualViewport.offsetTop);
+      if (kbHeight > 80) {
+        bottomDockEl.style.bottom = (kbHeight + 10) + 'px';
+      } else {
+        bottomDockEl.style.bottom = '';
+      }
+    }
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener('resize', syncKeyboardOffset);
+      window.visualViewport.addEventListener('scroll', syncKeyboardOffset);
+    }
 
     fetchSpots({ pickRandom: true });
   </script>
