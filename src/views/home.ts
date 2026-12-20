@@ -185,8 +185,10 @@ export function renderHomePage(): string {
       color: #ffffff;
     }
 
-    /* メインカード */
+    /* メインカード（写真幅に揃えて左右の無駄な余白を消す） */
     .stage-card {
+      max-width: 400px;
+      margin: 0 auto;
       border: 1px solid var(--border);
       border-radius: 14px;
       overflow: hidden;
@@ -229,7 +231,11 @@ export function renderHomePage(): string {
       -webkit-user-select: none;
     }
     @media (min-width: 601px) {
+      body.stage-active .stage-card {
+        max-width: 440px;
+      }
       body.stage-active .canvas-stage {
+        max-width: 440px;
         max-height: clamp(360px, 72vh, 660px);
       }
     }
@@ -458,8 +464,9 @@ export function renderHomePage(): string {
     }
     .release-row {
       display: flex;
+      flex-direction: column;
       gap: 10px;
-      align-items: flex-end;
+      align-items: stretch;
     }
     .release-row textarea {
       flex: 1;
