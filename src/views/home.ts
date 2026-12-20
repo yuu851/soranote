@@ -991,6 +991,7 @@ export function renderHomePage(): string {
     let afterTimer = null;
     let contrailTargets = [];
     let boostedTrailIndices = new Set();
+    let boostingTrails = new Map();
     let contrailPulseRaf = null;
 
     let uploadImageDataUrl = null;
@@ -1102,8 +1103,36 @@ export function renderHomePage(): string {
       const pulse = prefersReduced ? 0.5 : (Math.sin(now * 0.002) + 1) * 0.5;
 
       for (const tr of contrailTargets) {
-        const { sx, sy, ex, ey, cx1, cy1 } = tr;
+        let { sx, sy, ex, ey, cx1, cy1 } = tr;
+        let trailFade = 1;
+        let isBoosting = false;
+
+        if (boostingTrails.has(tr.idx)) {
+          const info = boostingTrails.get(tr.idx);
+          const bt = Math.min(1, (now - info.startedAt) / info.durationMs);
+          if (bt >= 1) {
+            boostingTrails.delete(tr.idx);
+            boostedTrailIndices.add(tr.idx);
+            continue;
+          }
+          isBoosting = true;
+          const ease = 1 - Math.pow(1 - bt, 2.1);
+          const driftX = (ex - sx) * ease * 0.45;
+          const driftY = -H * 0.16 * ease;
+          // 後ろ（始点）が早く縮みながら、全体が空の奥へ流れて溶ける
+          sx = lerp(sx, ex, ease * 0.4) + driftX * 0.6;
+          sy = lerp(sy, ey, ease * 0.4) + driftY * 0.7;
+          cx1 = cx1 + driftX * 0.8;
+          cy1 = cy1 + driftY * 0.85;
+          ex = ex + driftX;
+          ey = ey + driftY;
+          trailFade = Math.max(0, 1 - Math.pow(bt, 1.4));
+        } else if (boostedTrailIndices.has(tr.idx)) {
+          continue;
+        }
+
         ctx.save();
+        ctx.globalAlpha = trailFade;
 
         // A: 明るい雲・朝焼けの上でも同化しないよう、背後にごく薄い暗めの影を敷く
         if (!isNight) {
@@ -1115,7 +1144,7 @@ export function renderHomePage(): string {
           ctx.moveTo(sx, sy);
           ctx.quadraticCurveTo(cx1, cy1, ex, ey);
           ctx.strokeStyle = shadowGrad;
-          ctx.lineWidth = 5.2;
+          ctx.lineWidth = 5.2 * (0.4 + trailFade * 0.6);
           ctx.lineCap = 'round';
           ctx.shadowColor = 'rgba(20,30,45,0.22)';
           ctx.shadowBlur = 7;
@@ -1130,7 +1159,7 @@ export function renderHomePage(): string {
         ctx.moveTo(sx, sy);
         ctx.quadraticCurveTo(cx1, cy1, ex, ey);
         ctx.strokeStyle = grad;
-        ctx.lineWidth = isNight ? 2.6 : 3.0;
+        ctx.lineWidth = (isNight ? 2.6 : 3.0) * (0.4 + trailFade * 0.6);
         ctx.lineCap = 'round';
         ctx.shadowColor = isNight ? 'rgba(210,228,255,0.45)' : 'rgba(255,255,255,0.35)';
         ctx.shadowBlur = isNight ? 8 : 5;
@@ -1140,17 +1169,19 @@ export function renderHomePage(): string {
         ctx.shadowColor = isNight ? 'rgba(210,228,255,0.55)' : 'rgba(20,30,45,0.48)';
         ctx.shadowBlur = 6;
         ctx.beginPath();
-        ctx.arc(ex, ey, 2.7, 0, Math.PI * 2);
+        ctx.arc(ex, ey, isBoosting ? 2.7 * (0.5 + trailFade * 0.5) : 2.7, 0, Math.PI * 2);
         ctx.fillStyle = 'rgba(' + rgb + ',' + (isNight ? 0.72 : 0.8) + ')';
         ctx.fill();
 
-        const ringR = 6.5 + pulse * 3.8;
-        const ringAlpha = 0.16 + (1 - pulse) * 0.24;
-        ctx.beginPath();
-        ctx.arc(ex, ey, ringR, 0, Math.PI * 2);
-        ctx.strokeStyle = 'rgba(' + rgb + ',' + ringAlpha.toFixed(3) + ')';
-        ctx.lineWidth = 1.1;
-        ctx.stroke();
+        if (!isBoosting) {
+          const ringR = 6.5 + pulse * 3.8;
+          const ringAlpha = 0.16 + (1 - pulse) * 0.24;
+          ctx.beginPath();
+          ctx.arc(ex, ey, ringR, 0, Math.PI * 2);
+          ctx.strokeStyle = 'rgba(' + rgb + ',' + ringAlpha.toFixed(3) + ')';
+          ctx.lineWidth = 1.1;
+          ctx.stroke();
+        }
         ctx.restore();
       }
     }
@@ -1272,6 +1303,7 @@ export function renderHomePage(): string {
 
     function renderStage() {
       boostedTrailIndices = new Set();
+      boostingTrails = new Map();
       resetToIdle();
       const spot = getCurrentSpot();
       const stageImg = document.getElementById('stageImg');
@@ -2249,8 +2281,12 @@ export function renderHomePage(): string {
       const btn = document.getElementById('sendWindBtn');
       btn.disabled = true;
       if (target) {
-        boostedTrailIndices.add(target.idx);
-        drawContrailRemnants(spot);
+        const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        boostingTrails.set(target.idx, {
+          startedAt: performance.now(),
+          durationMs: prefersReduced ? 600 : 2400,
+        });
+        if (!contrailPulseRaf) drawContrailRemnants(spot);
       }
       playWindSound();
       playTailwindBreeze(spot, target);
@@ -2277,7 +2313,9 @@ export function renderHomePage(): string {
 
     document.getElementById('sendWindBtn').addEventListener('click', () => {
       const spot = getCurrentSpot();
-      const target = contrailTargets.length ? contrailTargets[0] : null;
+      const target =
+        contrailTargets.find((tr) => !boostedTrailIndices.has(tr.idx) && !boostingTrails.has(tr.idx)) ||
+        null;
       triggerWindForTrail(spot, target);
     });
 
@@ -2287,6 +2325,7 @@ export function renderHomePage(): string {
       let closest = null;
       let minDist = 42;
       for (const tr of contrailTargets) {
+        if (boostedTrailIndices.has(tr.idx) || boostingTrails.has(tr.idx)) continue;
         const dEnd = Math.hypot(pt.x - tr.ex, pt.y - tr.ey);
         const midX = (tr.sx + tr.ex) * 0.5;
         const midY = (tr.sy + tr.ey) * 0.5;
