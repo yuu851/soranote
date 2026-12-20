@@ -201,13 +201,15 @@ export function renderHomePage(): string {
       color: #8c8c8c;
     }
 
-    /* 空のステージ */
+    /* 空のステージ（ショート動画風の縦長 9:16 フレーム） */
     .canvas-stage {
       position: relative;
       width: 100%;
-      aspect-ratio: 16 / 10;
-      min-height: 260px;
-      max-height: 480px;
+      max-width: 400px;
+      margin: 0 auto;
+      aspect-ratio: 9 / 16;
+      min-height: 360px;
+      max-height: 70vh;
       background: #f5f5f5;
       overflow: hidden;
       user-select: none;
@@ -518,18 +520,20 @@ export function renderHomePage(): string {
       justify-content: center;
     }
 
-    /* スマホ表示（手放す操作時はぼかし帯や強制全画面を使わず、余白を保ったままステージを広げる） */
+    /* スマホ表示（通常時は縦長表示・手放す操作時は 9:16 フルスクリーン） */
     @media (max-width: 600px) {
       header { padding: 14px 16px 10px; }
       main { padding: 12px 16px 40px; }
       .canvas-stage {
-        aspect-ratio: 4 / 3;
-        min-height: 240px;
-        max-height: 44dvh;
+        max-width: 100%;
+        aspect-ratio: 9 / 16;
+        min-height: 280px;
+        max-height: 58dvh;
       }
       .release-row { flex-direction: column; align-items: stretch; }
       .release-box { padding: 12px 14px; }
 
+      body.stage-active { overflow: hidden; }
       body.stage-active header,
       body.stage-active .place-bar,
       body.stage-active .toolbar,
@@ -538,23 +542,54 @@ export function renderHomePage(): string {
       body.stage-active .spot-strip {
         display: none;
       }
-      body.stage-active main {
-        padding-top: 12px;
-      }
       body.stage-active .canvas-stage {
-        height: 62dvh;
-        min-height: 330px;
-        max-height: 520px;
+        position: fixed;
+        inset: 0;
+        width: 100vw;
+        height: 100dvh;
+        max-width: none;
+        min-height: 0;
+        max-height: none;
         aspect-ratio: auto;
+        z-index: 90;
+      }
+      body.stage-active .stage-top {
+        top: max(16px, env(safe-area-inset-top));
+        left: 16px;
+        right: 16px;
       }
       body.stage-active .stage-meta-mini {
         display: block;
+        bottom: max(16px, env(safe-area-inset-bottom));
       }
       body.stage-active .swipe-hud {
-        bottom: 42px;
+        bottom: calc(max(16px, env(safe-area-inset-bottom)) + 30px);
         gap: 10px;
       }
       body.stage-active .swipe-guide-text { font-size: 0.84rem; }
+      body.stage-active .after-panel.visible {
+        position: fixed;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        z-index: 95;
+        background: rgba(0, 0, 0, 0.45);
+        backdrop-filter: blur(8px);
+        -webkit-backdrop-filter: blur(8px);
+        border-top: none;
+        padding: 18px 20px max(26px, env(safe-area-inset-bottom));
+      }
+      body.stage-active .after-panel p { color: rgba(255, 255, 255, 0.92); }
+      body.stage-active .after-panel .primary-btn {
+        background: #ffffff;
+        color: #111111;
+        border-color: #ffffff;
+      }
+      body.stage-active .after-panel .ghost-btn {
+        background: rgba(255, 255, 255, 0.16);
+        color: #ffffff;
+        border-color: rgba(255, 255, 255, 0.4);
+      }
     }
 
     /* 他の空サムネイル一覧（初期状態は閉じる） */
@@ -576,7 +611,7 @@ export function renderHomePage(): string {
     .spot-strip {
       margin-top: 14px;
       display: none;
-      grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+      grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
       gap: 10px;
     }
     .spot-strip.open { display: grid; }
@@ -588,7 +623,7 @@ export function renderHomePage(): string {
       padding: 0;
       background: #f5f5f5;
       cursor: pointer;
-      aspect-ratio: 16 / 10;
+      aspect-ratio: 9 / 16;
     }
     .spot-thumb.active { border-color: var(--text); }
     .spot-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
@@ -624,8 +659,8 @@ export function renderHomePage(): string {
     }
     .my-spot-row:hover { background: var(--subtle); }
     .my-spot-row img {
-      width: 84px;
-      height: 54px;
+      width: 48px;
+      height: 84px;
       object-fit: cover;
       border-radius: 6px;
       flex-shrink: 0;
@@ -718,12 +753,12 @@ export function renderHomePage(): string {
     }
     .kind-btn.selected { border-color: var(--text); background: var(--text); color: #fff; }
     .preview-img {
-      width: 100%;
-      max-height: 170px;
+      width: 150px;
+      aspect-ratio: 9 / 16;
       object-fit: cover;
       border-radius: 8px;
       border: 1px solid var(--border);
-      margin-top: 10px;
+      margin: 10px auto 0;
       display: none;
     }
     .preview-img.visible { display: block; }
@@ -796,7 +831,7 @@ export function renderHomePage(): string {
         <canvas class="effect-canvas" id="effectCanvas"></canvas>
 
         <div class="swipe-hud" id="swipeHud">
-          <div class="swipe-guide-text" id="swipeGuideText">下に引っ張って離すと、紙飛行機になって飛び立ちます</div>
+          <div class="swipe-guide-text" id="swipeGuideText">下に引っ張って紙飛行機に折り、離すと飛び立ちます</div>
           <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
           <button type="button" class="auto-finish-btn" id="autoFinishBtn">自動で飛ばす</button>
         </div>
@@ -860,6 +895,7 @@ export function renderHomePage(): string {
             <input type="file" id="photoInput" class="file-input-hidden" accept="image/*" />
           </div>
           <img id="previewImg" class="preview-img" alt="プレビュー" />
+          <div class="field-hint">縦向きで撮った空がおすすめです。横長の写真は中央が 9:16 に切り抜かれます。</div>
           <div class="field-hint" id="detectStatus">写真を選ぶと、色から空の種類を自動判定します。</div>
           <div class="dark-warn" id="darkWarn">写真が真っ暗に近いようです。もう少し空の色が見える写真をお試しください。</div>
         </div>
@@ -1342,6 +1378,152 @@ export function renderHomePage(): string {
       };
     }
 
+    function getMaxPull(H) {
+      // 折る過程を見せるため、引っ張る距離は画面の高さの約36%
+      return Math.max(120, Math.min(320, H * 0.36));
+    }
+
+    function foldClamp(v) {
+      return Math.max(0, Math.min(1, v));
+    }
+
+    function foldEase(v) {
+      const t = foldClamp(v);
+      return t * t * (3 - 2 * t);
+    }
+
+    // 言葉を白い紙片に墨色で書いた画像を作る（どんな空の上でも読めるように）
+    function buildPaperSheet(text, W) {
+      const dpr = window.devicePixelRatio || 1;
+      const pw = Math.round(Math.min(300, W * 0.78));
+      const pad = 20;
+      const lineH = 24;
+      const font = '400 15px -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Noto Sans JP", sans-serif';
+      const measure = document.createElement('canvas').getContext('2d');
+      measure.font = font;
+      const lines = wrapText(measure, text, pw - pad * 2, 7);
+      const ph = Math.max(Math.round(pw * 0.62), lines.length * lineH + pad * 2);
+
+      const pc = document.createElement('canvas');
+      pc.width = Math.round(pw * dpr);
+      pc.height = Math.round(ph * dpr);
+      const p = pc.getContext('2d');
+      p.scale(dpr, dpr);
+      p.fillStyle = '#fbfaf7';
+      p.fillRect(0, 0, pw, ph);
+      p.fillStyle = '#262626';
+      p.font = font;
+      p.textBaseline = 'top';
+      const top = (ph - lines.length * lineH) / 2 + 4;
+      lines.forEach((line, i) => p.fillText(line, pad, top + i * lineH));
+      return { canvas: pc, pw, ph };
+    }
+
+    // 引っ張り量 p（0〜1）に応じて、紙が3段階で折られていく様子を描く
+    function drawFoldingPaper(ctx, s, x, y, p, aim) {
+      const pc = s.paper.canvas;
+      const pw = s.paper.pw;
+      const ph = s.paper.ph;
+      const f1 = foldEase(p / 0.35);
+      const f2 = foldEase((p - 0.35) / 0.33);
+      const f3 = foldEase((p - 0.68) / 0.27);
+      const fade = 1 - foldEase((p - 0.8) / 0.18);
+      if (fade <= 0.01) return;
+
+      const shrink = lerp(1, 0.84, f1 * 0.5 + f2 * 0.5) * lerp(1, 46 / ph, f3);
+      const tilt = (aim + Math.PI / 2) * f2;
+      const halfW = pw / 2;
+      const halfH = ph / 2;
+
+      ctx.save();
+      ctx.globalAlpha = fade;
+      ctx.translate(x, y);
+      ctx.rotate(tilt);
+      ctx.scale(shrink * (1 - 0.55 * f3), shrink);
+
+      if (f2 <= 0) {
+        // 1段階目：縦の中心線で半分に折る（右半分が裏返って左に重なる）
+        ctx.translate((pw / 4) * f1, 0);
+
+        ctx.save();
+        ctx.shadowColor = 'rgba(0, 0, 0, 0.22)';
+        ctx.shadowBlur = 14;
+        ctx.shadowOffsetY = 4;
+        ctx.drawImage(pc, 0, 0, pc.width / 2, pc.height, -halfW, -halfH, halfW, ph);
+        ctx.restore();
+
+        const sx = Math.cos(f1 * Math.PI);
+        ctx.save();
+        ctx.scale(sx, 1);
+        if (sx > 0) {
+          if (f1 < 0.02) {
+            ctx.shadowColor = 'rgba(0, 0, 0, 0.22)';
+            ctx.shadowBlur = 14;
+            ctx.shadowOffsetY = 4;
+          }
+          ctx.drawImage(pc, pc.width / 2, 0, pc.width / 2, pc.height, 0, -halfH, halfW, ph);
+          ctx.shadowColor = 'transparent';
+          ctx.fillStyle = 'rgba(0, 0, 0, ' + ((1 - sx) * 0.16).toFixed(3) + ')';
+          ctx.fillRect(0, -halfH, halfW, ph);
+        } else {
+          ctx.shadowColor = 'rgba(0, 0, 0, 0.16)';
+          ctx.shadowBlur = 8;
+          ctx.fillStyle = '#f1f0ec';
+          ctx.fillRect(0, -halfH, halfW, ph);
+          ctx.shadowColor = 'transparent';
+          ctx.fillStyle = 'rgba(0, 0, 0, ' + ((1 + sx) * 0.08).toFixed(3) + ')';
+          ctx.fillRect(0, -halfH, halfW, ph);
+        }
+        ctx.restore();
+
+        ctx.strokeStyle = 'rgba(0, 0, 0, ' + (0.04 + f1 * 0.1).toFixed(3) + ')';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(0, -halfH);
+        ctx.lineTo(0, halfH);
+        ctx.stroke();
+      } else {
+        // 2〜3段階目：上の両角を中心線へ折り込み、先を尖らせる
+        const w2 = pw / 4;
+        const d = f2 * w2;
+        ctx.shadowColor = 'rgba(0, 0, 0, 0.2)';
+        ctx.shadowBlur = 12;
+        ctx.shadowOffsetY = 4;
+        ctx.fillStyle = '#f1f0ec';
+        ctx.beginPath();
+        ctx.moveTo(-w2 + d, -halfH);
+        ctx.lineTo(w2 - d, -halfH);
+        ctx.lineTo(w2, -halfH + d);
+        ctx.lineTo(w2, halfH);
+        ctx.lineTo(-w2, halfH);
+        ctx.lineTo(-w2, -halfH + d);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.shadowColor = 'transparent';
+        ctx.fillStyle = '#e6e4df';
+        ctx.strokeStyle = 'rgba(0, 0, 0, 0.08)';
+        ctx.lineWidth = 1;
+        for (const side of [-1, 1]) {
+          ctx.beginPath();
+          ctx.moveTo(side * (w2 - d), -halfH);
+          ctx.lineTo(side * w2, -halfH + d);
+          ctx.lineTo(side * (w2 - d), -halfH + d);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+        }
+
+        ctx.strokeStyle = 'rgba(0, 0, 0, 0.12)';
+        ctx.beginPath();
+        ctx.moveTo(0, -halfH + d * 0.6);
+        ctx.lineTo(0, halfH);
+        ctx.stroke();
+      }
+
+      ctx.restore();
+    }
+
     function startPaperPlaneSession(text, spot) {
       stageState = 'interactive';
       document.body.classList.remove('dragging-lock');
@@ -1372,15 +1554,6 @@ export function renderHomePage(): string {
       const avg = samplePhotoColor(document.getElementById('stageImg'));
       const palette = getPlanePalette(spot.kind);
 
-      const charLen = Array.from(text).length;
-      const fontSize = charLen > 90 ? 12 : charLen > 45 ? 13 : 14;
-      const lineH = Math.round(fontSize * 1.55);
-      const fontSpec =
-        '400 ' + fontSize + 'px -apple-system, BlinkMacSystemFont, "Hiragino Sans", sans-serif';
-      ctx.font = fontSpec;
-      const maxLines = H < 330 ? 3 : 5;
-      const lines = wrapText(ctx, text, Math.min(340, W * 0.74), maxLines);
-
       activeSession = {
         spot,
         phase: 'pull',
@@ -1389,16 +1562,20 @@ export function renderHomePage(): string {
         H,
         avg,
         palette,
-        lines,
-        lineH,
-        fontSpec,
+        paper: buildPaperSheet(text, W),
         pullX: 0,
         pullY: 0,
         pullStartPos: null,
         dragging: false,
         autoFinishing: false,
+        springBack: false,
+        foldStage: 0,
+        curX: W * 0.5,
+        curY: H * 0.36,
         actionStartAt: 0,
         launchVx: 0,
+        launchX: W * 0.5,
+        launchY: H * 0.7,
         planeTrail: [],
       };
 
@@ -1411,6 +1588,8 @@ export function renderHomePage(): string {
       s.phase = 'launch';
       s.actionStartAt = performance.now();
       s.launchVx = -s.pullX * 0.16;
+      s.launchX = s.curX;
+      s.launchY = s.curY;
       document.getElementById('swipeHud').classList.remove('visible');
       document.getElementById('canvasStage').classList.remove('interactive');
       playWindSound();
@@ -1468,105 +1647,81 @@ export function renderHomePage(): string {
     function renderPlaneFrame(now) {
       const s = activeSession;
       if (!s) return;
-      const { ctx, W, H, avg, palette, lines, lineH, fontSpec } = s;
+      const { ctx, W, H, avg, palette } = s;
       ctx.clearRect(0, 0, W, H);
 
       const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      const maxPullDist = Math.max(42, Math.min(72, H * 0.22));
+      const maxPull = getMaxPull(H);
+      const fillEl = document.getElementById('progressFill');
 
       if (s.autoFinishing && stageState === 'interactive') {
-        s.pullY = Math.min(95, s.pullY + 4.2);
-        document.getElementById('progressFill').style.width =
-          Math.min(100, Math.round((s.pullY / maxPullDist) * 100)) + '%';
-        if (s.pullY >= maxPullDist) launchPlane(s);
+        s.pullY = Math.min(maxPull, Math.max(0, s.pullY) + maxPull / 80);
+        fillEl.style.width = Math.min(100, Math.round((s.pullY / maxPull) * 100)) + '%';
+        if (s.pullY >= maxPull) launchPlane(s);
+      }
+
+      if (s.springBack && !s.dragging && stageState === 'interactive') {
+        s.pullY *= 0.84;
+        s.pullX *= 0.84;
+        if (Math.abs(s.pullY) < 0.6 && Math.abs(s.pullX) < 0.6) {
+          s.pullY = 0;
+          s.pullX = 0;
+          s.springBack = false;
+        }
+        fillEl.style.width = Math.round(foldClamp(s.pullY / maxPull) * 100) + '%';
       }
 
       const cx = W * 0.5;
-      const baseY = H * 0.38;
+      const topY = H * 0.36;
+      const bottomY = Math.max(topY + 40, Math.min(H * 0.7, H - 170));
 
       if (s.phase === 'pull') {
-        const pullRatio = Math.min(1, Math.max(0, s.pullY) / maxPullDist);
-        const idleFloat =
-          !s.dragging && !s.autoFinishing && !prefersReduced
-            ? Math.sin(now * 0.0022) * 2.5
-            : 0;
-        const planeX = cx + s.pullX * 0.35;
-        const planeY = Math.min(H - 108, baseY + Math.max(-8, s.pullY * 0.42) + idleFloat);
-        const aimAngle = Math.atan2(-(120 + pullRatio * 80), -s.pullX * 1.25);
+        const p = foldClamp(s.pullY / maxPull);
 
-        // 引っ張り方向の控えめな点線ガイド
-        if (pullRatio > 0.06) {
+        // 折りの段階が進むたびに軽く振動（対応端末のみ）
+        const foldStage = p >= 0.92 ? 3 : p >= 0.68 ? 2 : p >= 0.35 ? 1 : 0;
+        if (foldStage > s.foldStage && navigator.vibrate) navigator.vibrate(8);
+        s.foldStage = foldStage;
+
+        const idleFloat =
+          !s.dragging && !s.autoFinishing && !prefersReduced && p < 0.02
+            ? Math.sin(now * 0.0022) * 3
+            : 0;
+        const x = cx + s.pullX * 0.35;
+        const y = lerp(topY, bottomY, p) + idleFloat;
+        s.curX = x;
+        s.curY = y;
+        const aimAngle = Math.atan2(-(120 + p * 80), -s.pullX * 1.25);
+
+        // 折り終わりが近づいたら、飛ぶ方向の控えめな点線ガイド
+        if (p > 0.7) {
+          const guideAlpha = ((p - 0.7) / 0.3) * 0.6;
           ctx.save();
           ctx.setLineDash([3, 6]);
           ctx.beginPath();
-          ctx.moveTo(planeX, planeY - 12);
-          ctx.lineTo(cx - s.pullX * 1.2, Math.max(18, baseY - 95 - pullRatio * 70));
+          ctx.moveTo(x, y - 18);
+          ctx.lineTo(cx - s.pullX * 1.2, Math.max(18, topY - 70));
           ctx.strokeStyle =
             'rgba(' + palette.trail[0] + ',' + palette.trail[1] + ',' + palette.trail[2] + ',' +
-            (0.26 + pullRatio * 0.46).toFixed(2) + ')';
+            guideAlpha.toFixed(2) + ')';
           ctx.lineWidth = 1.4;
           ctx.stroke();
           ctx.restore();
         }
 
-        // 言葉は下側に控えめに配置し、下に引っ張ると紙飛行機へ吸い込まれて一体化する
-        const absorb = Math.min(1, pullRatio / 0.85);
-        const absorbEase = absorb * absorb * (3 - 2 * absorb);
-        const textAlpha = Math.max(0, 0.78 * (1 - Math.pow(absorb, 1.35)));
-        const blockH = lines.length * lineH;
-        const minTextY = baseY + 52 + blockH / 2;
-        const maxTextY = H - 96 - blockH / 2;
-        const textBaseY = Math.max(minTextY, Math.min(maxTextY, H * 0.62));
-
-        if (textAlpha > 0.02) {
-          const tx = lerp(cx, planeX, absorbEase);
-          const ty = lerp(textBaseY, planeY, absorbEase);
-          const sx = 1 - absorbEase * 0.72;
-          const sy = 1 - absorbEase * 0.82;
-          const tr = Math.round(lerp(palette.textRgb[0], avg.r, 0.16));
-          const tg = Math.round(lerp(palette.textRgb[1], avg.g, 0.16));
-          const tb = Math.round(lerp(palette.textRgb[2], avg.b, 0.16));
-
-          ctx.save();
-          ctx.globalAlpha = textAlpha;
-          ctx.translate(tx, ty);
-          ctx.scale(sx, sy);
-          ctx.fillStyle = 'rgb(' + tr + ',' + tg + ',' + tb + ')';
-          ctx.shadowColor = 'rgba(0, 0, 0, 0.34)';
-          ctx.shadowBlur = 6;
-          ctx.font = fontSpec;
-          ctx.textAlign = 'center';
-          ctx.textBaseline = 'middle';
-          const startY = -((lines.length - 1) * lineH) / 2;
-          lines.forEach((line, idx) => ctx.fillText(line, 0, startY + idx * lineH));
-          ctx.restore();
+        // 紙に書いた言葉 → 半分に折る → 角を折る → 紙飛行機
+        drawFoldingPaper(ctx, s, x, y, p, aimAngle);
+        const planeAlpha = foldEase((p - 0.78) / 0.2);
+        if (planeAlpha > 0.01) {
+          drawSleekPlane(ctx, x, y, aimAngle, 0.95, planeAlpha, 0, avg, palette);
         }
 
-        // 言葉が吸い込まれる途中のごく淡い光輪
-        if (absorb > 0.08 && absorb < 0.96) {
-          const haloAlpha = Math.sin(absorb * Math.PI) * 0.22;
-          const haloR = 14 + (1 - absorb) * 22;
-          ctx.save();
-          ctx.beginPath();
-          ctx.arc(planeX, planeY, haloR, 0, Math.PI * 2);
-          ctx.strokeStyle =
-            'rgba(' + palette.trail[0] + ',' + palette.trail[1] + ',' + palette.trail[2] + ',' +
-            haloAlpha.toFixed(3) + ')';
-          ctx.lineWidth = 1;
-          ctx.stroke();
-          ctx.restore();
-        }
-
-        // 最初から小さな紙飛行機が空に静かに待機している
-        const planeScale = 0.86 + pullRatio * 0.12;
-        drawSleekPlane(ctx, planeX, planeY, aimAngle, planeScale, 0.96, 0, avg, palette);
-
-        // 未操作時の控えめな引っ張りヒント（紙飛行機のすぐ下）
-        if (!s.dragging && !s.autoFinishing && Math.abs(s.pullY) < 4) {
+        // 未操作時の控えめな引っ張りヒント（紙のすぐ下）
+        if (!s.dragging && !s.autoFinishing && p < 0.02) {
           const pulse = (now % 1700) / 1700;
-          const hintAlpha = Math.sin(pulse * Math.PI) * 0.58;
-          const baseHintY = baseY + 20;
-          const hy = baseHintY + pulse * 24;
+          const hintAlpha = Math.sin(pulse * Math.PI) * 0.62;
+          const baseHintY = y + s.paper.ph / 2 + 16;
+          const hy = baseHintY + pulse * 26;
           ctx.save();
           ctx.globalAlpha = hintAlpha;
           ctx.strokeStyle = '#ffffff';
@@ -1587,8 +1742,8 @@ export function renderHomePage(): string {
         const rawT = Math.min(1, elapsed / totalMs);
         const easeOut = 1 - Math.pow(1 - rawT, 2.2);
 
-        const startX = cx + s.pullX * 0.35;
-        const startY = Math.min(H - 108, baseY + s.pullY * 0.42);
+        const startX = s.launchX;
+        const startY = s.launchY;
         const dirX = s.launchVx * 20;
         const p0 = { x: startX, y: startY };
         const p1 = { x: startX + dirX * 0.5 - 45, y: startY - H * 0.34 };
@@ -1659,8 +1814,12 @@ export function renderHomePage(): string {
       if (e.target.closest('button')) return;
       e.preventDefault();
       document.body.classList.add('dragging-lock');
-      activeSession.dragging = true;
-      activeSession.pullStartPos = getStagePoint(e);
+      const s = activeSession;
+      const pos = getStagePoint(e);
+      s.dragging = true;
+      s.springBack = false;
+      // 戻り途中から掴み直しても紙が跳ねないよう、現在の引っ張り量を基準に含める
+      s.pullStartPos = { x: pos.x - s.pullX, y: pos.y - s.pullY };
       try { canvasStageEl.setPointerCapture(e.pointerId); } catch {}
     });
 
@@ -1669,9 +1828,9 @@ export function renderHomePage(): string {
       const s = activeSession;
       const pos = getStagePoint(e);
       const start = s.pullStartPos || pos;
-      const maxPull = Math.max(42, Math.min(72, s.H * 0.22));
+      const maxPull = getMaxPull(s.H);
       s.pullX = Math.max(-100, Math.min(100, pos.x - start.x));
-      s.pullY = Math.max(-40, Math.min(110, pos.y - start.y));
+      s.pullY = Math.max(-30, Math.min(maxPull * 1.05, pos.y - start.y));
       const power = Math.min(1, Math.max(0, s.pullY) / maxPull);
       document.getElementById('progressFill').style.width = Math.round(power * 100) + '%';
     });
@@ -1683,13 +1842,14 @@ export function renderHomePage(): string {
       if (!s.dragging) return;
       s.dragging = false;
 
-      const threshold = Math.max(26, Math.min(42, s.H * 0.13));
-      if (s.pullY >= threshold) {
+      const maxPull = getMaxPull(s.H);
+      if (s.pullY >= maxPull * 0.9) {
+        // 折り切ったところで離すと飛び立つ
+        s.pullY = maxPull;
         launchPlane(s);
       } else {
-        s.pullX = 0;
-        s.pullY = 0;
-        document.getElementById('progressFill').style.width = '0%';
+        // 途中で離すと紙がゆっくり開いて元に戻る
+        s.springBack = true;
       }
     }
 
@@ -1741,22 +1901,31 @@ export function renderHomePage(): string {
           const img = new Image();
           img.onerror = reject;
           img.onload = () => {
-            const maxW = 960;
-            const scale = Math.min(1, maxW / img.width);
-            const w = Math.round(img.width * scale);
-            const h = Math.round(img.height * scale);
+            // 9:16 の縦長で中央を切り抜く（横長写真の拡大ぼやけを防ぐ）
+            const targetRatio = 9 / 16;
+            const imgRatio = img.width / img.height;
+            let sx = 0, sy = 0, sw = img.width, sh = img.height;
+            if (imgRatio > targetRatio) {
+              sw = img.height * targetRatio;
+              sx = (img.width - sw) / 2;
+            } else {
+              sh = img.width / targetRatio;
+              sy = (img.height - sh) / 2;
+            }
+            const outW = Math.min(1080, Math.round(sw));
+            const outH = Math.round(outW / targetRatio);
             const canvas = document.createElement('canvas');
-            canvas.width = w; canvas.height = h;
+            canvas.width = outW; canvas.height = outH;
             const ctx = canvas.getContext('2d');
-            ctx.drawImage(img, 0, 0, w, h);
+            ctx.drawImage(img, sx, sy, sw, sh, 0, 0, outW, outH);
 
-            const data = ctx.getImageData(0, 0, w, h).data;
+            const data = ctx.getImageData(0, 0, outW, outH).data;
             let r = 0, g = 0, b = 0, n = 0;
             for (let i = 0; i < data.length; i += 24) {
               r += data[i]; g += data[i + 1]; b += data[i + 2]; n++;
             }
             resolve({
-              dataUrl: canvas.toDataURL('image/jpeg', 0.82),
+              dataUrl: canvas.toDataURL('image/jpeg', 0.8),
               rgb: { r: Math.round(r / n), g: Math.round(g / n), b: Math.round(b / n) },
             });
           };
