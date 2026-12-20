@@ -201,19 +201,24 @@ export function renderHomePage(): string {
       color: #8c8c8c;
     }
 
-    /* 空のステージ（ショート動画風の縦長 9:16 フレーム） */
+    /* 空のステージ（ショート動画風の縦長 9:16 フレーム・PCでも入力欄まで1画面に収める） */
     .canvas-stage {
       position: relative;
       width: 100%;
       max-width: 400px;
       margin: 0 auto;
       aspect-ratio: 9 / 16;
-      min-height: 360px;
-      max-height: 70vh;
+      min-height: 280px;
+      max-height: clamp(300px, 52vh, 500px);
       background: #f5f5f5;
       overflow: hidden;
       user-select: none;
       -webkit-user-select: none;
+    }
+    @media (min-width: 601px) {
+      body.stage-active .canvas-stage {
+        max-height: clamp(360px, 72vh, 660px);
+      }
     }
     .canvas-stage.interactive {
       cursor: grab;
@@ -497,28 +502,41 @@ export function renderHomePage(): string {
       max-width: 240px;
     }
 
-    /* 完了後の余韻フッター */
+    /* 完了後の余韻と次アクション（写真の中央オーバーレイにまとめて視線を迷わせない） */
     .after-panel {
       display: none;
-      padding: 18px;
-      border-top: 1px solid var(--border);
+      margin-top: 14px;
       text-align: center;
       flex-direction: column;
       align-items: center;
-      gap: 12px;
+      gap: 10px;
+      pointer-events: auto;
     }
     .after-panel.visible { display: flex; }
     .after-panel p {
       margin: 0;
-      font-size: 0.82rem;
-      color: var(--muted);
+      font-size: 0.78rem;
+      color: rgba(255, 255, 255, 0.9);
+      text-shadow: 0 1px 6px rgba(0, 0, 0, 0.55);
     }
     .after-actions {
       display: flex;
-      gap: 10px;
+      gap: 8px;
       flex-wrap: wrap;
       justify-content: center;
     }
+    .after-panel .primary-btn {
+      background: #ffffff;
+      color: #111111;
+      border-color: #ffffff;
+    }
+    .after-panel .primary-btn:hover { background: #f2f2f2; }
+    .after-panel .ghost-btn {
+      background: rgba(255, 255, 255, 0.16);
+      color: #ffffff;
+      border-color: rgba(255, 255, 255, 0.45);
+    }
+    .after-panel .ghost-btn:hover { background: rgba(255, 255, 255, 0.26); }
 
     /* スマホ表示（通常時は縦長表示・手放す操作時は 9:16 フルスクリーン） */
     @media (max-width: 600px) {
@@ -567,29 +585,6 @@ export function renderHomePage(): string {
         gap: 10px;
       }
       body.stage-active .swipe-guide-text { font-size: 0.84rem; }
-      body.stage-active .after-panel.visible {
-        position: fixed;
-        left: 0;
-        right: 0;
-        bottom: 0;
-        z-index: 95;
-        background: rgba(0, 0, 0, 0.45);
-        backdrop-filter: blur(8px);
-        -webkit-backdrop-filter: blur(8px);
-        border-top: none;
-        padding: 18px 20px max(26px, env(safe-area-inset-bottom));
-      }
-      body.stage-active .after-panel p { color: rgba(255, 255, 255, 0.92); }
-      body.stage-active .after-panel .primary-btn {
-        background: #ffffff;
-        color: #111111;
-        border-color: #ffffff;
-      }
-      body.stage-active .after-panel .ghost-btn {
-        background: rgba(255, 255, 255, 0.16);
-        color: #ffffff;
-        border-color: rgba(255, 255, 255, 0.4);
-      }
     }
 
     /* 他の空サムネイル一覧（初期状態は閉じる） */
@@ -841,6 +836,13 @@ export function renderHomePage(): string {
         <div class="after-message" id="afterMessage">
           <div class="after-main">空の彼方へ放たれました</div>
           <div class="after-breath">少しだけ、深呼吸</div>
+          <div class="after-panel" id="afterPanel">
+            <p>言葉は空へ放たれ、ここには残りません。</p>
+            <div class="after-actions">
+              <button type="button" class="primary-btn" id="afterNextSpotBtn">別の空へ →</button>
+              <button type="button" class="ghost-btn" id="afterWriteAgainBtn">ここでまた手放す</button>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -860,14 +862,6 @@ export function renderHomePage(): string {
           <span id="charCount">0 / 250</span>
         </div>
       </form>
-
-      <div class="after-panel" id="afterPanel">
-        <p>言葉は空へ放たれ、ここには残りません。</p>
-        <div class="after-actions">
-          <button type="button" class="primary-btn" id="afterNextSpotBtn">別の空へ →</button>
-          <button type="button" class="ghost-btn" id="afterWriteAgainBtn">ここでまた手放す</button>
-        </div>
-      </div>
     </section>
 
     <div class="strip-toggle-wrap">
@@ -1082,8 +1076,8 @@ export function renderHomePage(): string {
       ctx.clearRect(0, 0, W, H);
 
       if (!spot || !spot.releaseCount) return;
-      const dirs = Array.isArray(spot.recentDirections) ? spot.recentDirections.slice(-4) : [];
-      const trailCount = Math.min(4, Math.max(spot.releaseCount, dirs.length));
+      const dirs = Array.isArray(spot.recentDirections) ? spot.recentDirections.slice(-3) : [];
+      const trailCount = Math.min(3, Math.max(spot.releaseCount, dirs.length));
       const baseSeed = hashString(spot.id);
       const isNight = spot.kind === 'night';
       const isSunset = spot.kind === 'sunset';
@@ -1121,30 +1115,30 @@ export function renderHomePage(): string {
         }
 
         const grad = ctx.createLinearGradient(sx, sy, ex, ey);
-        const alphaBase = isNight ? 0.19 : 0.26;
+        const alphaBase = isNight ? 0.14 : 0.16;
         const rgb = isNight ? '220,232,255' : isSunset ? '255,232,214' : '255,255,255';
         grad.addColorStop(0, 'rgba(' + rgb + ',0)');
-        grad.addColorStop(0.55, 'rgba(' + rgb + ',' + alphaBase + ')');
-        grad.addColorStop(1, 'rgba(' + rgb + ',' + (alphaBase * 0.25) + ')');
+        grad.addColorStop(0.45, 'rgba(' + rgb + ',' + alphaBase + ')');
+        grad.addColorStop(1, 'rgba(' + rgb + ',0)');
 
         ctx.save();
         ctx.beginPath();
         ctx.moveTo(sx, sy);
         ctx.quadraticCurveTo(cx1, cy1, ex, ey);
         ctx.strokeStyle = grad;
-        ctx.lineWidth = isNight ? 1.0 : 1.4;
+        ctx.lineWidth = isNight ? 2.4 : 3.2;
         ctx.lineCap = 'round';
-        if (isNight) {
-          ctx.shadowColor = 'rgba(210,228,255,0.65)';
-          ctx.shadowBlur = 4;
-        }
+        ctx.shadowColor = isNight ? 'rgba(210,228,255,0.45)' : 'rgba(255,255,255,0.45)';
+        ctx.shadowBlur = isNight ? 7 : 6;
         ctx.stroke();
 
-        // 終点に遠く離れた極小の光・点（夜空は小さな星のように）
-        ctx.beginPath();
-        ctx.arc(ex, ey, isNight ? 1.5 : 1.0, 0, Math.PI * 2);
-        ctx.fillStyle = 'rgba(' + rgb + ',' + (isNight ? 0.48 : 0.3) + ')';
-        ctx.fill();
+        // 夜空だけ終点にごく淡い星のような余韻を添える
+        if (isNight) {
+          ctx.beginPath();
+          ctx.arc(ex, ey, 1.4, 0, Math.PI * 2);
+          ctx.fillStyle = 'rgba(' + rgb + ',0.32)';
+          ctx.fill();
+        }
         ctx.restore();
       }
     }
@@ -1833,7 +1827,7 @@ export function renderHomePage(): string {
             if (stageState !== 'after') return;
             document.getElementById('afterPanel').classList.add('visible');
             document.getElementById('lastSpotBtn').classList.remove('hidden');
-          }, 1800);
+          }, 1400);
           return;
         }
       }
