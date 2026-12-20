@@ -98,7 +98,7 @@ export interface SkySpot {
   createdAt: string;
   /** この空で誰かがそっと手放した回数（言葉の中身は一切保存しない） */
   releaseCount: number;
-  /** 直近4回分の飛び立った横方向（-1: 左 〜 0: 中央 〜 1: 右） */
+  /** 直近の飛び立った横方向（-1: 左 〜 0: 中央 〜 1: 右） */
   recentDirections: number[];
   /** 誰かがそっと追い風を送った回数（中身や個人情報は一切記録しない） */
   windCount: number;
@@ -111,6 +111,7 @@ export interface PublicPlane {
   spotId: string;
   direction: number;
   windCount: number;
+  createdAt?: string;
 }
 
 export interface PublicSkySpot {

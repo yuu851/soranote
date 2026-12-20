@@ -8,6 +8,7 @@ delete process.env.SUPABASE_SERVICE_ROLE_KEY;
 
 const {
   AUTO_HIDE_REPORT_THRESHOLD,
+  PLANE_TRAIL_MAX_AGE_MS,
   createSpot,
   getPlanesSummary,
   incrementReleaseCount,
@@ -15,6 +16,7 @@ const {
   isSupabaseEnabled,
   listRecentPlanesBySpotIds,
   listVisibleSpots,
+  pruneVisiblePlanes,
   reportSpot,
 } = await import('./store.js');
 
@@ -61,23 +63,65 @@ describe('store (memory fallback mode)', () => {
     assert.deepEqual(updated.spot.recentDirections, [0.42]);
     assert.ok(updated.planeId.startsWith('plane-'));
 
-    // クランプと直近4件制限の確認
+    // クランプと直近8件制限の確認
     await incrementReleaseCount(created.id, -2.5);
     await incrementReleaseCount(created.id, 0);
     await incrementReleaseCount(created.id, 0.75);
     const fifth = await incrementReleaseCount(created.id, 1.9);
     assert.ok(fifth);
     assert.equal(fifth.spot.releaseCount, 5);
-    assert.deepEqual(fifth.spot.recentDirections, [-1, 0, 0.75, 1]);
+    assert.deepEqual(fifth.spot.recentDirections, [0.42, -1, 0, 0.75, 1]);
 
-    // listRecentPlanesBySpotIds returns up to 4 latest planes
+    // listRecentPlanesBySpotIds returns up to 8 latest planes
     const recentMap = await listRecentPlanesBySpotIds([created.id]);
     const recent = recentMap.get(created.id) || [];
-    assert.equal(recent.length, 4);
-    assert.equal(recent[3].id, fifth.planeId);
+    assert.equal(recent.length, 5);
+    assert.equal(recent[4].id, fifth.planeId);
 
     const missing = await incrementReleaseCount('non-existent-id', 0.2);
     assert.equal(missing, null);
+  });
+
+  it('prunes trails older than 24h only when more than 4 exist, capped at 8', () => {
+    const now = Date.parse('2026-12-21T00:00:00Z');
+    const oldIso = (h: number) => new Date(now - h * 60 * 60 * 1000).toISOString();
+
+    // 4本以下なら24時間以上経っていても残す
+    const fourOld = [
+      { id: '1', createdAt: oldIso(48) },
+      { id: '2', createdAt: oldIso(40) },
+      { id: '3', createdAt: oldIso(30) },
+      { id: '4', createdAt: oldIso(25) },
+    ];
+    assert.deepEqual(
+      pruneVisiblePlanes(fourOld, now).map((p) => p.id),
+      ['1', '2', '3', '4']
+    );
+
+    // 5本以上なら24時間経過した古いものから4本になるまで消去
+    const sixMixed = [
+      { id: '1', createdAt: oldIso(48) },
+      { id: '2', createdAt: oldIso(30) },
+      { id: '3', createdAt: oldIso(10) },
+      { id: '4', createdAt: oldIso(5) },
+      { id: '5', createdAt: oldIso(2) },
+      { id: '6', createdAt: oldIso(1) },
+    ];
+    assert.deepEqual(
+      pruneVisiblePlanes(sixMixed, now).map((p) => p.id),
+      ['3', '4', '5', '6']
+    );
+
+    // すべて24時間以内なら最大8本まで残す
+    const tenFresh = Array.from({ length: 10 }, (_, i) => ({
+      id: String(i + 1),
+      createdAt: oldIso(10 - i),
+    }));
+    assert.deepEqual(
+      pruneVisiblePlanes(tenFresh, now).map((p) => p.id),
+      ['3', '4', '5', '6', '7', '8', '9', '10']
+    );
+    assert.equal(PLANE_TRAIL_MAX_AGE_MS, 24 * 60 * 60 * 1000);
   });
 
   it('increments wind count anonymously and per plane without storing text', async () => {

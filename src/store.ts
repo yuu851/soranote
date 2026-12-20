@@ -2,8 +2,10 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { Area, PublicPlane, SceneTag, SkyKind, SkySpot, TakenBucket } from './types.js';
 
 export const AUTO_HIDE_REPORT_THRESHOLD = 3;
-export const MAX_RECENT_DIRECTIONS = 4;
-export const MAX_RECENT_PLANES = 4;
+export const MAX_RECENT_DIRECTIONS = 8;
+export const MIN_KEEP_RECENT_PLANES = 4;
+export const MAX_RECENT_PLANES = 8;
+export const PLANE_TRAIL_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 export const MAX_SUMMARY_PLANE_IDS = 20;
 const STORAGE_BUCKET = 'spot-images';
 const SPOT_SELECT_COLUMNS =
@@ -24,7 +26,34 @@ function rowToPlane(row: PlaneRow): PublicPlane {
     spotId: row.spot_id,
     direction: typeof row.direction === 'number' ? row.direction : 0,
     windCount: typeof row.wind_count === 'number' ? row.wind_count : 0,
+    createdAt: row.created_at,
   };
+}
+
+/**
+ * 時系列昇順（古い順→新しい順）の飛行機リストに対し、
+ * 合計が4本を超えた場合のみ、24時間以上経過した古いものから順に取り除く。
+ * それでも8本を超える場合は新しい8本に絞る。
+ */
+export function pruneVisiblePlanes<T extends { createdAt?: string }>(
+  planesAsc: T[],
+  nowMs = Date.now()
+): T[] {
+  const result = planesAsc.slice();
+  const cutoffMs = nowMs - PLANE_TRAIL_MAX_AGE_MS;
+  while (result.length > MIN_KEEP_RECENT_PLANES) {
+    const oldest = result[0];
+    const ts = oldest?.createdAt ? Date.parse(oldest.createdAt) : NaN;
+    if (!Number.isFinite(ts) || ts <= cutoffMs) {
+      result.shift();
+    } else {
+      break;
+    }
+  }
+  if (result.length > MAX_RECENT_PLANES) {
+    return result.slice(-MAX_RECENT_PLANES);
+  }
+  return result;
 }
 
 export function sanitizePlaneId(raw: unknown): string | null {
@@ -341,12 +370,19 @@ export async function listRecentPlanesBySpotIds(
       if (!idSet.has(p.spotId)) continue;
       const list = result.get(p.spotId) || [];
       if (list.length < MAX_RECENT_PLANES) {
-        list.push({ id: p.id, spotId: p.spotId, direction: p.direction, windCount: p.windCount });
+        list.push({
+          id: p.id,
+          spotId: p.spotId,
+          direction: p.direction,
+          windCount: p.windCount,
+          createdAt: p.createdAt,
+        });
         result.set(p.spotId, list);
       }
     }
+    const nowMs = Date.now();
     for (const [spotId, list] of result.entries()) {
-      result.set(spotId, list.reverse());
+      result.set(spotId, pruneVisiblePlanes(list.reverse(), nowMs));
     }
     return result;
   }
@@ -370,8 +406,9 @@ export async function listRecentPlanesBySpotIds(
       result.set(row.spot_id, list);
     }
   }
+  const nowMs = Date.now();
   for (const [spotId, list] of result.entries()) {
-    result.set(spotId, list.reverse());
+    result.set(spotId, pruneVisiblePlanes(list.reverse(), nowMs));
   }
   return result;
 }

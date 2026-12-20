@@ -1224,6 +1224,10 @@ export function renderHomePage(): string {
           }
         }
         trailFade *= fadeInAlpha;
+        // 古い跡ほど薄くし、空が線でうるさくならないようにする
+        if (typeof tr.ageAlpha === 'number') {
+          trailFade *= tr.ageAlpha;
+        }
 
         if (boostingTrails.has(tr.idx)) {
           const info = boostingTrails.get(tr.idx);
@@ -1275,8 +1279,8 @@ export function renderHomePage(): string {
         ctx.shadowBlur = (isNight ? 8 : 5) + disperse * 14;
         ctx.stroke();
 
-        // C: タップして応援できる終点の丸と輪（応援開始と同時に両方消す／出現直後は薄く出す）
-        if (!isBoosting && fadeInAlpha > 0.35) {
+        // C: タップして応援できる終点の丸と輪（応援開始と同時に両方消す／出現直後や古い線は出さない）
+        if (!isBoosting && fadeInAlpha > 0.35 && tr.showDot !== false) {
           ctx.shadowColor = isNight ? 'rgba(210,228,255,0.55)' : 'rgba(20,30,45,0.48)';
           ctx.shadowBlur = 6;
           ctx.beginPath();
@@ -1315,10 +1319,24 @@ export function renderHomePage(): string {
       contrailTargets = [];
 
       if (!spot || !spot.releaseCount) return;
-      const maxVisible = 4;
+      const minKeep = 4;
+      const maxVisible = 8;
+      const maxAgeMs = 24 * 60 * 60 * 1000;
+      const nowMs = Date.now();
+      const rawPlanes = Array.isArray(spot.recentPlanes) ? spot.recentPlanes.slice() : [];
+      // 4本を超えたときのみ、24時間経過した古いものから順に取り除く
+      while (rawPlanes.length > minKeep) {
+        const oldest = rawPlanes[0];
+        const ts = oldest && oldest.createdAt ? Date.parse(oldest.createdAt) : NaN;
+        if (!Number.isFinite(ts) || nowMs - ts >= maxAgeMs) {
+          rawPlanes.shift();
+        } else {
+          break;
+        }
+      }
+      const planes = rawPlanes.slice(-maxVisible);
       const dirs = Array.isArray(spot.recentDirections) ? spot.recentDirections.slice(-maxVisible) : [];
-      const planes = Array.isArray(spot.recentPlanes) ? spot.recentPlanes.slice(-maxVisible) : [];
-      const trailCount = Math.min(maxVisible, Math.max(spot.releaseCount, dirs.length));
+      const trailCount = Math.min(maxVisible, Math.max(planes.length, dirs.length, Math.min(minKeep, spot.releaseCount)));
       const baseSeed = hashString(spot.id);
       const localArc = localLaunchedTrailBySpot.get(spot.id) || null;
 
@@ -1330,6 +1348,11 @@ export function renderHomePage(): string {
         const r1 = (seed % 100) / 100;
         const r2 = ((seed * 3) % 100) / 100;
         const r3 = ((seed * 7) % 100) / 100;
+
+        // 最新3本は濃さそのまま、それより古いものは段階的に薄くする。丸は最新4本のみ。
+        const fromNewest = trailCount - 1 - i;
+        const ageAlpha = fromNewest < 3 ? 1 : Math.max(0.26, 1 - (fromNewest - 2) * 0.18);
+        const showDot = fromNewest < 4;
 
         const isLocalMatch =
           localArc &&
@@ -1345,6 +1368,16 @@ export function renderHomePage(): string {
           cy1 = localArc.cy1 * H;
           ex = localArc.ex * W;
           ey = localArc.ey * H;
+        } else if (plane && typeof plane.direction === 'number') {
+          const dir = Math.max(-1, Math.min(1, plane.direction));
+          sx = W * (0.5 + (r1 - 0.5) * 0.1);
+          sy = H * (0.48 + (r2 - 0.5) * 0.1);
+          const marginX = W * 0.14;
+          const rawEx = W * 0.5 + dir * W * (0.32 + r3 * 0.08) + (Math.abs(dir) < 0.08 ? (r1 - 0.5) * W * 0.08 : 0);
+          ex = Math.max(marginX, Math.min(W - marginX, rawEx));
+          ey = Math.max(H * 0.09, Math.min(H * 0.24, sy - H * (0.24 + r1 * 0.1)));
+          cx1 = (sx + ex) / 2 + dir * W * 0.04;
+          cy1 = (sy + ey) / 2 - H * (0.04 + r2 * 0.04);
         } else if (i < dirs.length && typeof dirs[i] === 'number') {
           const dir = Math.max(-1, Math.min(1, dirs[i]));
           sx = W * (0.5 + (r1 - 0.5) * 0.1);
@@ -1375,6 +1408,8 @@ export function renderHomePage(): string {
           ey,
           cx1,
           cy1,
+          ageAlpha,
+          showDot,
           planeId: plane ? plane.id : (isLocalMatch ? localArc.planeId : null),
         });
       }
@@ -1611,8 +1646,8 @@ export function renderHomePage(): string {
               if (!Array.isArray(spot.recentPlanes)) spot.recentPlanes = [];
               spot.recentPlanes = [
                 ...spot.recentPlanes,
-                { id: data.planeId, spotId: spot.id, direction, windCount: 0 },
-              ].slice(-4);
+                { id: data.planeId, spotId: spot.id, direction, windCount: 0, createdAt: new Date().toISOString() },
+              ].slice(-8);
               if (session) session.launchedPlaneId = data.planeId;
               const localArc = localLaunchedTrailBySpot.get(spot.id);
               if (localArc && !localArc.planeId) {
