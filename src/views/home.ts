@@ -1445,9 +1445,8 @@ export function renderHomePage(): string {
       const ph = s.paper.ph;
       const f1 = foldEase(p / 0.38);
       const f2 = foldEase((p - 0.38) / 0.34);
-      const f3 = foldEase((p - 0.72) / 0.24);
-      const fade = 1 - foldEase((p - 0.82) / 0.12);
-      if (fade <= 0.01) return;
+      const f3 = foldEase((p - 0.72) / 0.23);
+      if (p >= 0.95) return;
 
       const shrink = lerp(1, 0.88, f1 * 0.5 + f2 * 0.5) * lerp(1, 40 / ph, f3);
       const idleTilt = -0.026;
@@ -1456,7 +1455,7 @@ export function renderHomePage(): string {
       const halfH = ph / 2;
 
       ctx.save();
-      ctx.globalAlpha = fade;
+      ctx.globalAlpha = 1;
       ctx.translate(x, y);
       ctx.rotate(tilt);
       ctx.scale(shrink * (1 - 0.52 * f3), shrink);
@@ -1740,10 +1739,11 @@ export function renderHomePage(): string {
           ctx.restore();
         }
 
-        drawFoldingPaper(ctx, s, x, y, p, aimAngle);
-        const planeAlpha = foldEase((p - 0.8) / 0.16);
-        if (planeAlpha > 0.01) {
-          drawSleekPlane(ctx, x, y, aimAngle, 0.95, planeAlpha, 0, avg, palette, s.paper);
+        // 折り切るまで紙のアニメーションだけを100%で描き、二重に重なるシルエットを出さない
+        if (p < 0.95) {
+          drawFoldingPaper(ctx, s, x, y, p, aimAngle);
+        } else {
+          drawSleekPlane(ctx, x, y, aimAngle, 0.95, 1, 0, avg, palette, s.paper);
         }
 
         if (!s.dragging && !s.autoFinishing && p < 0.02) {
