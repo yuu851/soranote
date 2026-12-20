@@ -991,6 +991,7 @@ export function renderHomePage(): string {
     let afterTimer = null;
     let contrailTargets = [];
     let boostedTrailIndices = new Set();
+    let contrailPulseRaf = null;
 
     let uploadImageDataUrl = null;
     let uploadDetectedRgb = null;
@@ -1084,7 +1085,81 @@ export function renderHomePage(): string {
       return Math.abs(h);
     }
 
+    function renderContrailFrame(spot, now) {
+      const canvas = document.getElementById('contrailCanvas');
+      const stage = document.getElementById('canvasStage');
+      const W = stage.clientWidth;
+      const H = stage.clientHeight;
+      if (!W || !H) return;
+      const ctx = canvas.getContext('2d');
+      ctx.clearRect(0, 0, W, H);
+
+      const isNight = spot.kind === 'night';
+      const isSunset = spot.kind === 'sunset';
+      const rgb = isNight ? '220,232,255' : isSunset ? '255,244,234' : '255,255,255';
+      const alphaBase = isNight ? 0.24 : isSunset ? 0.4 : 0.38;
+      const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const pulse = prefersReduced ? 0.5 : (Math.sin(now * 0.002) + 1) * 0.5;
+
+      for (const tr of contrailTargets) {
+        const { sx, sy, ex, ey, cx1, cy1 } = tr;
+        ctx.save();
+
+        // A: 明るい雲・朝焼けの上でも同化しないよう、背後にごく薄い暗めの影を敷く
+        if (!isNight) {
+          const shadowGrad = ctx.createLinearGradient(sx, sy, ex, ey);
+          shadowGrad.addColorStop(0, 'rgba(25,35,50,0)');
+          shadowGrad.addColorStop(0.45, 'rgba(25,35,50,0.16)');
+          shadowGrad.addColorStop(1, 'rgba(25,35,50,0)');
+          ctx.beginPath();
+          ctx.moveTo(sx, sy);
+          ctx.quadraticCurveTo(cx1, cy1, ex, ey);
+          ctx.strokeStyle = shadowGrad;
+          ctx.lineWidth = 5.2;
+          ctx.lineCap = 'round';
+          ctx.shadowColor = 'rgba(20,30,45,0.22)';
+          ctx.shadowBlur = 7;
+          ctx.stroke();
+        }
+
+        const grad = ctx.createLinearGradient(sx, sy, ex, ey);
+        grad.addColorStop(0, 'rgba(' + rgb + ',0)');
+        grad.addColorStop(0.45, 'rgba(' + rgb + ',' + alphaBase + ')');
+        grad.addColorStop(1, 'rgba(' + rgb + ',0)');
+        ctx.beginPath();
+        ctx.moveTo(sx, sy);
+        ctx.quadraticCurveTo(cx1, cy1, ex, ey);
+        ctx.strokeStyle = grad;
+        ctx.lineWidth = isNight ? 2.6 : 3.0;
+        ctx.lineCap = 'round';
+        ctx.shadowColor = isNight ? 'rgba(210,228,255,0.45)' : 'rgba(255,255,255,0.35)';
+        ctx.shadowBlur = isNight ? 8 : 5;
+        ctx.stroke();
+
+        // C: タップして応援できる終点の小さな丸と、ゆっくり呼吸する輪
+        ctx.shadowColor = isNight ? 'rgba(210,228,255,0.55)' : 'rgba(20,30,45,0.48)';
+        ctx.shadowBlur = 6;
+        ctx.beginPath();
+        ctx.arc(ex, ey, 2.7, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(' + rgb + ',' + (isNight ? 0.72 : 0.8) + ')';
+        ctx.fill();
+
+        const ringR = 6.5 + pulse * 3.8;
+        const ringAlpha = 0.16 + (1 - pulse) * 0.24;
+        ctx.beginPath();
+        ctx.arc(ex, ey, ringR, 0, Math.PI * 2);
+        ctx.strokeStyle = 'rgba(' + rgb + ',' + ringAlpha.toFixed(3) + ')';
+        ctx.lineWidth = 1.1;
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+
     function drawContrailRemnants(spot) {
+      if (contrailPulseRaf) {
+        cancelAnimationFrame(contrailPulseRaf);
+        contrailPulseRaf = null;
+      }
       const stage = document.getElementById('canvasStage');
       const canvas = document.getElementById('contrailCanvas');
       const dpr = window.devicePixelRatio || 1;
@@ -1102,8 +1177,6 @@ export function renderHomePage(): string {
       const dirs = Array.isArray(spot.recentDirections) ? spot.recentDirections.slice(-3) : [];
       const trailCount = Math.min(3, Math.max(spot.releaseCount, dirs.length));
       const baseSeed = hashString(spot.id);
-      const isNight = spot.kind === 'night';
-      const isSunset = spot.kind === 'sunset';
 
       for (let i = 0; i < trailCount; i++) {
         const seed = (baseSeed + i * 7919) % 10000;
@@ -1132,38 +1205,24 @@ export function renderHomePage(): string {
         }
 
         if (boostedTrailIndices.has(i)) continue;
-
-        const grad = ctx.createLinearGradient(sx, sy, ex, ey);
-        const alphaBase = isNight ? 0.11 : isSunset ? 0.24 : 0.22;
-        const rgb = isNight ? '220,232,255' : isSunset ? '255,238,224' : '255,255,255';
-        grad.addColorStop(0, 'rgba(' + rgb + ',0)');
-        grad.addColorStop(0.45, 'rgba(' + rgb + ',' + alphaBase + ')');
-        grad.addColorStop(1, 'rgba(' + rgb + ',0)');
-
-        ctx.save();
-        ctx.beginPath();
-        ctx.moveTo(sx, sy);
-        ctx.quadraticCurveTo(cx1, cy1, ex, ey);
-        ctx.strokeStyle = grad;
-        ctx.lineWidth = isNight ? 2.8 : 3.2;
-        ctx.lineCap = 'round';
-        ctx.shadowColor = isNight ? 'rgba(210,228,255,0.4)' : 'rgba(255,255,255,0.45)';
-        ctx.shadowBlur = isNight ? 9 : 6;
-        ctx.stroke();
-
-        // タップして応援できることを示す控えめな光点
-        ctx.beginPath();
-        ctx.arc(ex, ey, 2.4, 0, Math.PI * 2);
-        ctx.fillStyle = 'rgba(' + rgb + ',' + (isNight ? 0.56 : 0.52) + ')';
-        ctx.fill();
-        ctx.beginPath();
-        ctx.arc(ex, ey, 7.5, 0, Math.PI * 2);
-        ctx.strokeStyle = 'rgba(' + rgb + ',0.2)';
-        ctx.lineWidth = 1;
-        ctx.stroke();
-        ctx.restore();
-
         contrailTargets.push({ idx: i, sx, sy, ex, ey, cx1, cy1 });
+      }
+
+      if (!contrailTargets.length) return;
+      const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      renderContrailFrame(spot, performance.now());
+
+      if (!prefersReduced) {
+        function pulseLoop(now) {
+          const current = getCurrentSpot();
+          if (!current || current.id !== spot.id || !contrailTargets.length) {
+            contrailPulseRaf = null;
+            return;
+          }
+          renderContrailFrame(spot, now);
+          contrailPulseRaf = requestAnimationFrame(pulseLoop);
+        }
+        contrailPulseRaf = requestAnimationFrame(pulseLoop);
       }
     }
 
