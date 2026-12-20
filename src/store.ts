@@ -1,18 +1,20 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
-import type { Area, SceneTag, SkyKind, SkySpot } from './types.js';
+import type { Area, SceneTag, SkyKind, SkySpot, TakenBucket } from './types.js';
 
 export const AUTO_HIDE_REPORT_THRESHOLD = 3;
 export const MAX_RECENT_DIRECTIONS = 4;
 const STORAGE_BUCKET = 'spot-images';
 const SPOT_SELECT_COLUMNS =
-  'id, kind, image_url, area, scene_tag, created_at, release_count, recent_directions, report_count, is_hidden';
+  'id, kind, image_url, area, country, scene_tag, taken_bucket, created_at, release_count, recent_directions, report_count, is_hidden';
 
 interface SpotRow {
   id: string;
   kind: SkyKind;
   image_url: string;
   area: string;
+  country: string | null;
   scene_tag: string;
+  taken_bucket: string | null;
   created_at: string;
   release_count: number;
   recent_directions: number[] | null;
@@ -26,13 +28,24 @@ export function normalizeDirection(raw: unknown): number | null {
   return Math.round(clamped * 100) / 100;
 }
 
+export function sanitizeCountry(raw: unknown): string {
+  if (typeof raw !== 'string') return '';
+  return raw
+    .replace(/https?:\/\/\S+/gi, '')
+    .replace(/[0-9０-９\r\n\t<>]/g, '')
+    .trim()
+    .slice(0, 20);
+}
+
 function rowToSpot(row: SpotRow): SkySpot {
   return {
     id: row.id,
     kind: row.kind,
     imageUrl: row.image_url,
     area: row.area,
+    country: row.country || '',
     sceneTag: row.scene_tag as SceneTag,
+    takenBucket: (row.taken_bucket || '') as TakenBucket,
     createdAt: row.created_at,
     releaseCount: row.release_count,
     recentDirections: Array.isArray(row.recent_directions)
@@ -77,7 +90,9 @@ const memorySpots: SkySpot[] = [
     kind: 'blue',
     imageUrl: '/samples/blue.jpg',
     area: '海外のどこか',
+    country: '',
     sceneTag: '',
+    takenBucket: '',
     createdAt: new Date(Date.now() - 1000 * 60 * 30).toISOString(),
     releaseCount: 4,
     recentDirections: [],
@@ -89,7 +104,9 @@ const memorySpots: SkySpot[] = [
     kind: 'sunset',
     imageUrl: '/samples/dawn.jpg',
     area: '海外のどこか',
+    country: '',
     sceneTag: '',
+    takenBucket: '3〜6時',
     createdAt: new Date(Date.now() - 1000 * 60 * 95).toISOString(),
     releaseCount: 3,
     recentDirections: [],
@@ -101,7 +118,9 @@ const memorySpots: SkySpot[] = [
     kind: 'sunset',
     imageUrl: '/samples/sunset.jpg',
     area: '海外のどこか',
+    country: '',
     sceneTag: '',
+    takenBucket: '15〜18時',
     createdAt: new Date(Date.now() - 1000 * 60 * 140).toISOString(),
     releaseCount: 7,
     recentDirections: [],
@@ -113,7 +132,9 @@ const memorySpots: SkySpot[] = [
     kind: 'cloudy',
     imageUrl: '/samples/after-rain.jpg',
     area: '海外のどこか',
+    country: '',
     sceneTag: '雨上がり',
+    takenBucket: '',
     createdAt: new Date(Date.now() - 1000 * 60 * 200).toISOString(),
     releaseCount: 2,
     recentDirections: [],
@@ -125,7 +146,9 @@ const memorySpots: SkySpot[] = [
     kind: 'cloudy',
     imageUrl: '/samples/cloudy.jpg',
     area: '海外のどこか',
+    country: '',
     sceneTag: 'ベランダ',
+    takenBucket: '',
     createdAt: new Date(Date.now() - 1000 * 60 * 320).toISOString(),
     releaseCount: 5,
     recentDirections: [],
@@ -137,7 +160,9 @@ const memorySpots: SkySpot[] = [
     kind: 'night',
     imageUrl: '/samples/night.jpg',
     area: '海外のどこか',
+    country: '',
     sceneTag: '',
+    takenBucket: '21〜24時',
     createdAt: new Date(Date.now() - 1000 * 60 * 480).toISOString(),
     releaseCount: 6,
     recentDirections: [],
@@ -175,9 +200,13 @@ export async function createSpot(input: {
   kind: SkyKind;
   imageUrl: string;
   area: Area;
+  country?: string;
   sceneTag: SceneTag;
+  takenBucket?: TakenBucket;
 }): Promise<SkySpot> {
   const id = `spot-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+  const country = sanitizeCountry(input.country || '');
+  const takenBucket: TakenBucket = input.takenBucket || '';
   const supabase = getSupabaseClient();
 
   if (!supabase) {
@@ -186,7 +215,9 @@ export async function createSpot(input: {
       kind: input.kind,
       imageUrl: input.imageUrl,
       area: input.area,
+      country,
       sceneTag: input.sceneTag,
+      takenBucket,
       createdAt: new Date().toISOString(),
       releaseCount: 0,
       recentDirections: [],
@@ -221,7 +252,9 @@ export async function createSpot(input: {
       kind: input.kind,
       image_url: publicUrlData.publicUrl,
       area: input.area,
+      country,
       scene_tag: input.sceneTag,
+      taken_bucket: takenBucket,
     })
     .select(SPOT_SELECT_COLUMNS)
     .single();

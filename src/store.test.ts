@@ -25,13 +25,17 @@ describe('store (memory fallback mode)', () => {
     const created = await createSpot({
       kind: 'sunset',
       imageUrl: 'data:image/jpeg;base64,test',
-      area: '長野県',
-      sceneTag: '朝早く',
+      area: 'ヨーロッパ',
+      country: 'フランス 123',
+      sceneTag: '',
+      takenBucket: '18〜21時',
     });
 
     assert.equal(created.kind, 'sunset');
-    assert.equal(created.area, '長野県');
-    assert.equal(created.sceneTag, '朝早く');
+    assert.equal(created.area, 'ヨーロッパ');
+    assert.equal(created.country, 'フランス');
+    assert.equal(created.sceneTag, '');
+    assert.equal(created.takenBucket, '18〜21時');
     assert.equal(created.releaseCount, 0);
     assert.equal(created.isHidden, false);
 

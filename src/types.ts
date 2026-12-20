@@ -34,9 +34,33 @@ export const AREA_GROUPS = [
   },
 ] as const;
 
+export const OVERSEAS_AREAS: readonly string[] = [
+  '海外のどこか',
+  'アジア',
+  'ヨーロッパ',
+  '北アメリカ',
+  '南アメリカ',
+  'オセアニア',
+  '中東・アフリカ',
+];
+
 export const AREAS: readonly string[] = AREA_GROUPS.flatMap((g) => [...g.items]);
 
 export type Area = string;
+
+export const TAKEN_BUCKETS = [
+  '',
+  '0〜3時',
+  '3〜6時',
+  '6〜9時',
+  '9〜12時',
+  '12〜15時',
+  '15〜18時',
+  '18〜21時',
+  '21〜24時',
+] as const;
+
+export type TakenBucket = (typeof TAKEN_BUCKETS)[number];
 
 export const SCENE_TAGS = [
   '',
@@ -64,8 +88,12 @@ export interface SkySpot {
   kind: SkyKind;
   imageUrl: string;
   area: Area;
+  /** 海外選択時の任意国名（最大20文字） */
+  country: string;
   /** 風景の気配タグ（任意・選択式） */
   sceneTag: SceneTag;
+  /** 撮影時間帯（任意・3時間単位。空ならcreatedAtを丸めて表示） */
+  takenBucket: TakenBucket;
   /** サーバー内部用の正確な日時（他ユーザーには3時間単位でぼかして公開） */
   createdAt: string;
   /** この空で誰かがそっと手放した回数（言葉の中身は一切保存しない） */
@@ -81,6 +109,7 @@ export interface PublicSkySpot {
   kind: SkyKind;
   imageUrl: string;
   area: Area;
+  country: string;
   sceneTag: SceneTag;
   fuzzyTime: string;
   releaseCount: number;

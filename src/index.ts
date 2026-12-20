@@ -12,14 +12,17 @@ import {
 } from './store.js';
 import {
   AREAS,
+  OVERSEAS_AREAS,
   REPORT_REASONS,
   SCENE_TAGS,
   SKY_KINDS,
+  TAKEN_BUCKETS,
   type Area,
   type PublicSkySpot,
   type SceneTag,
   type SkyKind,
   type SkySpot,
+  type TakenBucket,
 } from './types.js';
 import { renderHomePage } from './views/home.js';
 
@@ -32,7 +35,9 @@ try {
 
 const app = new Hono();
 const VALID_AREAS = new Set<string>(AREAS);
+const VALID_OVERSEAS_AREAS = new Set<string>(OVERSEAS_AREAS);
 const VALID_SCENE_TAGS = new Set<string>(SCENE_TAGS);
+const VALID_TAKEN_BUCKETS = new Set<string>(TAKEN_BUCKETS);
 const VALID_SKY_KINDS = new Set<string>(SKY_KINDS.map((k) => k.id));
 const VALID_REPORT_REASONS = new Set<string>(REPORT_REASONS);
 
@@ -45,8 +50,9 @@ function toPublicSpot(spot: SkySpot): PublicSkySpot {
     kind: spot.kind,
     imageUrl: spot.imageUrl,
     area: spot.area,
+    country: spot.country,
     sceneTag: spot.sceneTag,
-    fuzzyTime: toFuzzyTimeJst(spot.createdAt),
+    fuzzyTime: spot.takenBucket || toFuzzyTimeJst(spot.createdAt),
     releaseCount: spot.releaseCount,
     recentDirections: spot.recentDirections,
   };
@@ -98,11 +104,13 @@ app.post('/api/spots', async (c) => {
     return c.json({ error: 'リクエスト形式が正しくありません。' }, 400);
   }
 
-  const { imageUrl, kind, area, sceneTag, rgb } = body as {
+  const { imageUrl, kind, area, country, sceneTag, takenBucket, rgb } = body as {
     imageUrl?: unknown;
     kind?: unknown;
     area?: unknown;
+    country?: unknown;
     sceneTag?: unknown;
+    takenBucket?: unknown;
     rgb?: { r?: unknown; g?: unknown; b?: unknown };
   };
 
@@ -137,12 +145,22 @@ app.post('/api/spots', async (c) => {
       ? (sceneTag as SceneTag)
       : '';
 
+  const resolvedCountry =
+    VALID_OVERSEAS_AREAS.has(area) && typeof country === 'string' ? country : '';
+
+  const resolvedTakenBucket: TakenBucket =
+    typeof takenBucket === 'string' && VALID_TAKEN_BUCKETS.has(takenBucket)
+      ? (takenBucket as TakenBucket)
+      : '';
+
   try {
     const created = await createSpot({
       kind: resolvedKind,
       imageUrl,
       area: area as Area,
+      country: resolvedCountry,
       sceneTag: resolvedSceneTag,
+      takenBucket: resolvedTakenBucket,
     });
     return c.json({ spot: toPublicSpot(created) }, 201);
   } catch (err) {

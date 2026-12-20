@@ -1,4 +1,11 @@
-import { AREA_GROUPS, REPORT_REASONS, SCENE_TAGS, SKY_KINDS } from '../types.js';
+import {
+  AREA_GROUPS,
+  OVERSEAS_AREAS,
+  REPORT_REASONS,
+  SCENE_TAGS,
+  SKY_KINDS,
+  TAKEN_BUCKETS,
+} from '../types.js';
 
 export function renderHomePage(): string {
   const areaOptionsHtml = AREA_GROUPS.map(
@@ -11,6 +18,11 @@ export function renderHomePage(): string {
     tag === ''
       ? `<option value="">指定しない</option>`
       : `<option value="${tag}">${tag}</option>`
+  ).join('');
+  const takenBucketOptionsHtml = TAKEN_BUCKETS.map((b) =>
+    b === ''
+      ? `<option value="">指定しない（投稿した今の時間帯）</option>`
+      : `<option value="${b}">${b}</option>`
   ).join('');
   const skyFilterChipsHtml = [
     `<button class="chip active" data-kind="all">すべて</button>`,
@@ -25,6 +37,7 @@ export function renderHomePage(): string {
   const skyLabelsJson = JSON.stringify(
     Object.fromEntries(SKY_KINDS.map((k) => [k.id, k.label]))
   );
+  const overseasAreasJson = JSON.stringify(OVERSEAS_AREAS);
   const reportReasonsJson = JSON.stringify(REPORT_REASONS);
 
   return `<!DOCTYPE html>
@@ -727,7 +740,8 @@ export function renderHomePage(): string {
       display: none;
     }
     .dark-warn.visible { display: block; }
-    select {
+    select,
+    .modal input[type="text"] {
       width: 100%;
       padding: 10px 12px;
       border: 1px solid var(--border);
@@ -735,6 +749,7 @@ export function renderHomePage(): string {
       font-size: 0.88rem;
       background: #fff;
       color: var(--text);
+      font-family: inherit;
     }
     .kind-toggle { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
     .kind-btn {
@@ -900,12 +915,23 @@ export function renderHomePage(): string {
         </div>
 
         <div class="field">
-          <label for="areaSelect">3. 場所の公開範囲（非公開・地方・都道府県）</label>
+          <label for="areaSelect">3. 場所の公開範囲（非公開・地方・海外・都道府県）</label>
           <select id="areaSelect">${areaOptionsHtml}</select>
         </div>
 
+        <div class="field hidden" id="countryField">
+          <label for="countryInput">国名（任意・最大20文字）</label>
+          <input type="text" id="countryInput" maxlength="20" placeholder="例：フランス、台湾、カナダ" />
+          <div class="field-hint">海外エリアを選んだときのみ入力できます。都市名や番地は書かないでください。</div>
+        </div>
+
         <div class="field">
-          <label for="sceneTagSelect">4. 風景の気配（任意）</label>
+          <label for="takenBucketSelect">4. 撮影時間帯（任意・3時間単位）</label>
+          <select id="takenBucketSelect">${takenBucketOptionsHtml}</select>
+        </div>
+
+        <div class="field">
+          <label for="sceneTagSelect">5. 風景の気配（任意）</label>
           <select id="sceneTagSelect">${sceneTagOptionsHtml}</select>
         </div>
 
@@ -948,7 +974,17 @@ export function renderHomePage(): string {
 
   <script>
     const SKY_LABELS = ${skyLabelsJson};
+    const OVERSEAS_AREAS = ${overseasAreasJson};
     const REPORT_REASONS = ${reportReasonsJson};
+
+    function formatSpotArea(spot) {
+      if (spot.country) {
+        return spot.area === '海外のどこか'
+          ? spot.country
+          : spot.country + '（' + spot.area + '）';
+      }
+      return spot.area;
+    }
     const KEY_INTRO_SEEN = 'sora_note_intro_seen';
     const KEY_MY_SPOTS = 'sora_note_my_spot_ids';
     const KEY_LAST_RELEASED_SPOT = 'sora_note_last_spot_id';
@@ -1224,7 +1260,8 @@ export function renderHomePage(): string {
       submitBtn.disabled = false;
       stageImg.src = spot.imageUrl;
       kindPill.textContent = SKY_LABELS[spot.kind] || '空';
-      const placePrefix = spot.sceneTag ? spot.area + '・' + spot.sceneTag + 'の空' : spot.area + 'の空';
+      const areaLabel = formatSpotArea(spot);
+      const placePrefix = spot.sceneTag ? areaLabel + '・' + spot.sceneTag + 'の空' : areaLabel + 'の空';
       placeMain.textContent = placePrefix + ' ・ ' + spot.fuzzyTime;
       stageMetaMini.textContent = placePrefix + ' ・ ' + spot.fuzzyTime;
 
@@ -1265,7 +1302,7 @@ export function renderHomePage(): string {
 
         const badge = document.createElement('span');
         badge.className = 'spot-thumb-badge';
-        badge.textContent = spot.area + '・' + (SKY_LABELS[spot.kind] || '空');
+        badge.textContent = (spot.country || spot.area) + '・' + (SKY_LABELS[spot.kind] || '空');
 
         btn.appendChild(img);
         btn.appendChild(badge);
@@ -2116,7 +2153,9 @@ export function renderHomePage(): string {
         const info = document.createElement('div');
         info.className = 'my-spot-info';
         const title = document.createElement('div');
-        const prefix = spot.sceneTag ? spot.area + '・' + spot.sceneTag + 'の空' : spot.area + 'の空';
+        const prefix = spot.sceneTag
+          ? formatSpotArea(spot) + '・' + spot.sceneTag + 'の空'
+          : formatSpotArea(spot) + 'の空';
         title.textContent = prefix + '（' + (SKY_LABELS[spot.kind] || '空') + '・' + spot.fuzzyTime + '）';
 
         const count = document.createElement('div');
@@ -2170,6 +2209,16 @@ export function renderHomePage(): string {
       btn.addEventListener('click', () => selectUploadKind(btn.dataset.uploadKind));
     });
 
+    const areaSelectEl = document.getElementById('areaSelect');
+    const countryFieldEl = document.getElementById('countryField');
+    function syncCountryFieldVisibility() {
+      const isOverseas = OVERSEAS_AREAS.includes(areaSelectEl.value);
+      countryFieldEl.classList.toggle('hidden', !isOverseas);
+      if (!isOverseas) document.getElementById('countryInput').value = '';
+    }
+    areaSelectEl.addEventListener('change', syncCountryFieldVisibility);
+    syncCountryFieldVisibility();
+
     document.getElementById('photoInput').addEventListener('change', async (e) => {
       const file = e.target.files?.[0];
       const nameEl = document.getElementById('fileNameLabel');
@@ -2220,7 +2269,9 @@ export function renderHomePage(): string {
             imageUrl: uploadImageDataUrl,
             kind: uploadKind || undefined,
             area: document.getElementById('areaSelect').value,
+            country: document.getElementById('countryInput').value,
             sceneTag: document.getElementById('sceneTagSelect').value,
+            takenBucket: document.getElementById('takenBucketSelect').value,
             rgb: uploadDetectedRgb,
           }),
         });
@@ -2231,6 +2282,7 @@ export function renderHomePage(): string {
         }
         if (data.spot?.id) addMySpotId(data.spot.id);
         document.getElementById('uploadForm').reset();
+        syncCountryFieldVisibility();
         document.getElementById('previewImg').classList.remove('visible');
         document.getElementById('fileNameLabel').textContent = '選択されていません';
         document.getElementById('detectStatus').textContent = '写真を選ぶと、色から空の種類を自動判定します。';
