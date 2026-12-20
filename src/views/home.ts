@@ -385,6 +385,23 @@ export function renderHomePage(): string {
     }
 
     /* 完了後の静かな余韻オーバーレイ */
+    .stage-meta-mini {
+      position: absolute;
+      left: 14px;
+      bottom: 12px;
+      display: none;
+      color: rgba(255, 255, 255, 0.88);
+      font-size: 0.72rem;
+      letter-spacing: 0.03em;
+      text-shadow: 0 1px 6px rgba(0, 0, 0, 0.55);
+      pointer-events: none;
+      z-index: 14;
+      max-width: calc(100% - 28px);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
     .after-message {
       position: absolute;
       inset: 0;
@@ -481,20 +498,28 @@ export function renderHomePage(): string {
       .release-row { flex-direction: column; align-items: stretch; }
       .release-box { padding: 12px 14px; }
 
+      body.stage-active header,
+      body.stage-active .place-bar,
       body.stage-active .toolbar,
       body.stage-active .intro-banner,
       body.stage-active .strip-toggle-wrap,
       body.stage-active .spot-strip {
         display: none;
       }
+      body.stage-active main {
+        padding-top: 12px;
+      }
       body.stage-active .canvas-stage {
-        height: 58dvh;
-        min-height: 310px;
-        max-height: 480px;
+        height: 62dvh;
+        min-height: 330px;
+        max-height: 520px;
         aspect-ratio: auto;
       }
+      body.stage-active .stage-meta-mini {
+        display: block;
+      }
       body.stage-active .swipe-hud {
-        bottom: 18px;
+        bottom: 42px;
         gap: 10px;
       }
       body.stage-active .swipe-guide-text { font-size: 0.84rem; }
@@ -739,6 +764,8 @@ export function renderHomePage(): string {
           <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
           <button type="button" class="auto-finish-btn" id="autoFinishBtn">自動で飛ばす</button>
         </div>
+
+        <div class="stage-meta-mini" id="stageMetaMini">--</div>
 
         <div class="after-message" id="afterMessage">
           <div class="after-main">空の彼方へ放たれました</div>
@@ -1089,6 +1116,7 @@ export function renderHomePage(): string {
       const kindPill = document.getElementById('stageKindPill');
       const placeMain = document.getElementById('placeMain');
       const placeSub = document.getElementById('placeSub');
+      const stageMetaMini = document.getElementById('stageMetaMini');
       const submitBtn = document.getElementById('releaseSubmitBtn');
 
       const lastId = getLastReleasedSpotId();
@@ -1106,6 +1134,7 @@ export function renderHomePage(): string {
         kindPill.textContent = '--';
         placeMain.textContent = '該当する空がまだありません';
         placeSub.textContent = '';
+        stageMetaMini.textContent = '';
         submitBtn.disabled = true;
         drawContrailRemnants(null);
         renderStrip();
@@ -1117,6 +1146,7 @@ export function renderHomePage(): string {
       kindPill.textContent = SKY_LABELS[spot.kind] || '空';
       const placePrefix = spot.sceneTag ? spot.area + '・' + spot.sceneTag + 'の空' : spot.area + 'の空';
       placeMain.textContent = placePrefix + ' ・ ' + spot.fuzzyTime;
+      stageMetaMini.textContent = placePrefix + ' ・ ' + spot.fuzzyTime;
 
       const isMine = myIds.includes(spot.id);
       if (isMine && spot.releaseCount > 0) {

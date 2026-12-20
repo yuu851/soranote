@@ -14,9 +14,9 @@
 - **プライバシー・安全性への配慮**：
   - 入力した言葉はブラウザ内だけで消え、サーバーには一切送信・保存しません
   - 紙飛行機を飛ばした際に `POST /api/spots/:id/release` が送るのは「飛び立った横方向（`-1`〜`1` の数値1つ）」のみで、回数（`release_count`）と直近4回分の方向（`recent_directions`）だけを匿名で記録します
-  - 写真アップロード時にブラウザ側でEXIF情報（GPS座標等）を自動削除
+  - ブラウザ経由の写真アップロード時に、ブラウザ側（Canvas）でEXIF情報（GPS座標等）を自動削除
   - 投稿時刻は日本時間の3時間単位（例：`12/20 12〜15時`）に丸めて公開
-  - 場所の公開範囲は「非公開（日本のどこか）／地方／47都道府県」から選択可能
+  - 場所の公開範囲は「非公開（日本のどこか／海外のどこか）／地方／海外エリア／47都道府県」から選択可能
   - 控えめな `⋯` メニューからの報告機能（理由を保存・同一ブラウザの連打抑止・3回で自動非表示）
   - 投稿者本人だけが「自分の空」から静かに利用件数を確認可能
 - **アクセシビリティ・スマホ対応**：`prefers-reduced-motion` 対応、スマホ操作時は余白を保ったままステージを広げ、演出中の `×` 戻るボタンあり。
@@ -37,5 +37,12 @@ npm run dev   # http://localhost:3000 で起動
 
 ※環境変数の例は `.env.example` を参照してください。
 
-## 音源について
-- 風の環境音（`public/sounds/wind.mp3`）は「効果音ラボ」の無料素材をアプリの演出音の一部として組み込んでいます（初期状態はOFF・任意ON）。
+## 音源・サンプル写真について
+- **風の環境音**（`public/sounds/wind.mp3`）：「効果音ラボ」の無料素材をアプリの演出音の一部として組み込んでいます（初期状態はOFF・任意ON）。
+- **初期サンプル空写真**（`public/samples/*.jpg`）：実写フリー素材サイト Pexels の写真を使用しています（場所ラベルは「海外のどこか」として設定）。
+  - `blue.jpg` — matemato s (`https://www.pexels.com/ja-jp/photo/5550827/`)
+  - `dawn.jpg` — Aleksandar Pasaric (`https://www.pexels.com/ja-jp/photo/736049/`)
+  - `sunset.jpg` — Konstantin Mishchenko (`https://www.pexels.com/ja-jp/photo/8115262/`)
+  - `after-rain.jpg` — Diana (`https://www.pexels.com/ja-jp/photo/cloudscape-13214135/`)
+  - `cloudy.jpg` — Magda Ehlers (`https://www.pexels.com/ja-jp/photo/cloudscape-7420052/`)
+  - `night.jpg` — AMITR MEENA (AMMY) (`https://www.pexels.com/ja-jp/photo/15204389/`)
