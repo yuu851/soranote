@@ -5,6 +5,7 @@ import { classifyNatureKind, isPhotoTooDark } from './natureAlgorithm.js';
 import {
   createSpot,
   incrementReleaseCount,
+  isSupabaseEnabled,
   listVisibleSpots,
   reportSpot,
 } from './store.js';
@@ -18,6 +19,13 @@ import {
   type SpotKind,
 } from './types.js';
 import { renderHomePage } from './views/home.js';
+
+// ローカル開発時に .env があれば読み込む（Node.js 20.12+ 標準機能）
+try {
+  process.loadEnvFile?.();
+} catch {
+  // .env がない環境（Render本番など）では環境変数をそのまま使う
+}
 
 const app = new Hono();
 const VALID_AREAS = new Set<string>(AREAS);
@@ -52,14 +60,24 @@ app.get('/', (c) => {
 });
 
 app.get('/api/health', (c) => {
-  return c.json({ status: 'ok', timestamp: new Date().toISOString() });
+  return c.json({
+    status: 'ok',
+    storage: isSupabaseEnabled() ? 'supabase' : 'memory',
+    timestamp: new Date().toISOString(),
+  });
 });
 
-app.get('/api/spots', (c) => {
-  return c.json({ spots: listVisibleSpots().map(toPublicSpot) });
+app.get('/api/spots', async (c) => {
+  try {
+    const list = await listVisibleSpots();
+    return c.json({ spots: list.map(toPublicSpot) });
+  } catch (err) {
+    console.error(err);
+    return c.json({ error: 'データの取得に失敗しました。' }, 500);
+  }
 });
 
-// 色(RGB)から「空」か「土」かを自力アルゴリズムで自動判定
+// 色(RGB)から「空」か「土」か、および暗すぎないかを判定
 app.post('/api/classify', async (c) => {
   const body = await c.req.json().catch(() => null);
   const rgb = body?.rgb as { r?: unknown; g?: unknown; b?: unknown } | undefined;
@@ -122,32 +140,46 @@ app.post('/api/spots', async (c) => {
       ? (sceneTag as SceneTag)
       : '';
 
-  const created = createSpot({
-    kind: resolvedKind,
-    imageUrl,
-    area: area as Area,
-    sceneTag: resolvedSceneTag,
-  });
-
-  return c.json({ spot: toPublicSpot(created) }, 201);
+  try {
+    const created = await createSpot({
+      kind: resolvedKind,
+      imageUrl,
+      area: area as Area,
+      sceneTag: resolvedSceneTag,
+    });
+    return c.json({ spot: toPublicSpot(created) }, 201);
+  } catch (err) {
+    console.error(err);
+    return c.json({ error: '投稿の保存に失敗しました。' }, 500);
+  }
 });
 
 // 誰かがそっと手放したカウントを増やす（悩みテキスト自体は一切受け取らない）
-app.post('/api/spots/:id/release', (c) => {
-  const updated = incrementReleaseCount(c.req.param('id'));
-  if (!updated) {
-    return c.json({ error: '対象のスポットが見つかりません。' }, 404);
+app.post('/api/spots/:id/release', async (c) => {
+  try {
+    const updated = await incrementReleaseCount(c.req.param('id'));
+    if (!updated) {
+      return c.json({ error: '対象のスポットが見つかりません。' }, 404);
+    }
+    return c.json({ ok: true, releaseCount: updated.releaseCount });
+  } catch (err) {
+    console.error(err);
+    return c.json({ error: '更新に失敗しました。' }, 500);
   }
-  return c.json({ ok: true, releaseCount: updated.releaseCount });
 });
 
 // 写真の報告（3回で自動非表示）
-app.post('/api/spots/:id/report', (c) => {
-  const result = reportSpot(c.req.param('id'));
-  if (!result.found) {
-    return c.json({ error: '対象のスポットが見つかりません。' }, 404);
+app.post('/api/spots/:id/report', async (c) => {
+  try {
+    const result = await reportSpot(c.req.param('id'));
+    if (!result.found) {
+      return c.json({ error: '対象のスポットが見つかりません。' }, 404);
+    }
+    return c.json({ ok: true, hidden: result.hidden, reportCount: result.reportCount });
+  } catch (err) {
+    console.error(err);
+    return c.json({ error: '報告の送信に失敗しました。' }, 500);
   }
-  return c.json({ ok: true, hidden: result.hidden, reportCount: result.reportCount });
 });
 
 const port = Number(process.env.PORT) || 3000;
@@ -158,6 +190,10 @@ serve(
     port,
   },
   (info) => {
-    console.log(`Server is running on http://localhost:${info.port}`);
+    console.log(
+      `Server is running on http://localhost:${info.port} (storage: ${
+        isSupabaseEnabled() ? 'supabase' : 'memory'
+      })`
+    );
   }
 );

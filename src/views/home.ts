@@ -1999,10 +1999,22 @@ export function renderHomePage(): string {
       }
     });
 
-    async function fetchSpots() {
+    function pickRandomIndex(list, excludeIndex = -1) {
+      if (list.length <= 1) return 0;
+      let next = excludeIndex;
+      while (next === excludeIndex) {
+        next = Math.floor(Math.random() * list.length);
+      }
+      return next;
+    }
+
+    async function fetchSpots({ pickRandom = false } = {}) {
       const res = await fetch('/api/spots');
       const data = await res.json();
       allSpots = data.spots || [];
+      if (pickRandom) {
+        currentIndex = pickRandomIndex(getFilteredSpots());
+      }
       renderStage();
     }
 
@@ -2065,11 +2077,11 @@ export function renderHomePage(): string {
       if (soundEnabled) playConfirmChime();
     });
 
-    // フィルター・場所移動
+    // フィルター・場所移動（タブ切替や「別の場所へ」は毎回ランダムに別の場所と出会う）
     document.querySelectorAll('#kindFilters .chip').forEach((chip) => {
       chip.addEventListener('click', () => {
         filterKind = chip.dataset.kind;
-        currentIndex = 0;
+        currentIndex = pickRandomIndex(getFilteredSpots());
         document.querySelectorAll('#kindFilters .chip').forEach((c) => c.classList.remove('active'));
         chip.classList.add('active');
         renderStage();
@@ -2079,7 +2091,7 @@ export function renderHomePage(): string {
     function moveNextSpot() {
       const list = getFilteredSpots();
       if (!list.length) return;
-      currentIndex = (currentIndex + 1) % list.length;
+      currentIndex = pickRandomIndex(list, currentIndex % list.length);
       renderStage();
     }
 
@@ -2310,7 +2322,7 @@ export function renderHomePage(): string {
       }
     });
 
-    fetchSpots();
+    fetchSpots({ pickRandom: true });
   </script>
 </body>
 </html>`;

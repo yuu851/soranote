@@ -1,6 +1,64 @@
+import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { Area, NatureSpot, SceneTag, SpotKind } from './types.js';
 
-const initialSpots: NatureSpot[] = [
+export const AUTO_HIDE_REPORT_THRESHOLD = 3;
+const STORAGE_BUCKET = 'spot-images';
+
+interface SpotRow {
+  id: string;
+  kind: SpotKind;
+  image_url: string;
+  area: string;
+  scene_tag: string;
+  created_at: string;
+  release_count: number;
+  report_count: number;
+  is_hidden: boolean;
+}
+
+function rowToSpot(row: SpotRow): NatureSpot {
+  return {
+    id: row.id,
+    kind: row.kind,
+    imageUrl: row.image_url,
+    area: row.area,
+    sceneTag: row.scene_tag as SceneTag,
+    createdAt: row.created_at,
+    releaseCount: row.release_count,
+    reportCount: row.report_count,
+    isHidden: row.is_hidden,
+  };
+}
+
+let cachedClient: SupabaseClient | null | undefined;
+
+function getSupabaseClient(): SupabaseClient | null {
+  if (cachedClient !== undefined) return cachedClient;
+
+  const url = process.env.SUPABASE_URL?.trim();
+  const key = (
+    process.env.SUPABASE_SECRET_KEY ||
+    process.env.SUPABASE_SERVICE_ROLE_KEY ||
+    ''
+  ).trim();
+
+  if (!url || !key) {
+    cachedClient = null;
+    return null;
+  }
+
+  cachedClient = createClient(url, key, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+  return cachedClient;
+}
+
+export function isSupabaseEnabled(): boolean {
+  return getSupabaseClient() !== null;
+}
+
+// Supabase未設定時（ローカル単体テストなど）のフォールバック用データ
+const memorySpots: NatureSpot[] = [
   {
     id: 'spot-sky-blue',
     kind: 'sky',
@@ -69,50 +127,167 @@ const initialSpots: NatureSpot[] = [
   },
 ];
 
-const spots: NatureSpot[] = [...initialSpots];
-
-export const AUTO_HIDE_REPORT_THRESHOLD = 3;
-
-export function listVisibleSpots(): NatureSpot[] {
-  return spots.filter((s) => !s.isHidden);
+function dataUrlToBuffer(dataUrl: string): Buffer {
+  const prefix = 'data:image/jpeg;base64,';
+  const base64 = dataUrl.startsWith(prefix) ? dataUrl.slice(prefix.length) : dataUrl;
+  return Buffer.from(base64, 'base64');
 }
 
-export function createSpot(input: {
+export async function listVisibleSpots(): Promise<NatureSpot[]> {
+  const supabase = getSupabaseClient();
+  if (!supabase) {
+    return memorySpots.filter((s) => !s.isHidden);
+  }
+
+  const { data, error } = await supabase
+    .from('spots')
+    .select('id, kind, image_url, area, scene_tag, created_at, release_count, report_count, is_hidden')
+    .eq('is_hidden', false)
+    .order('created_at', { ascending: false })
+    .limit(100);
+
+  if (error) {
+    throw new Error(`Failed to fetch spots: ${error.message}`);
+  }
+  return (data as SpotRow[]).map(rowToSpot);
+}
+
+export async function createSpot(input: {
   kind: SpotKind;
   imageUrl: string;
   area: Area;
   sceneTag: SceneTag;
-}): NatureSpot {
-  const newSpot: NatureSpot = {
-    id: `spot-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-    kind: input.kind,
-    imageUrl: input.imageUrl,
-    area: input.area,
-    sceneTag: input.sceneTag,
-    createdAt: new Date().toISOString(),
-    releaseCount: 0,
-    reportCount: 0,
-    isHidden: false,
-  };
-  spots.unshift(newSpot);
-  return newSpot;
-}
+}): Promise<NatureSpot> {
+  const id = `spot-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+  const supabase = getSupabaseClient();
 
-export function incrementReleaseCount(id: string): NatureSpot | null {
-  const target = spots.find((s) => s.id === id && !s.isHidden);
-  if (!target) return null;
-  target.releaseCount += 1;
-  return target;
-}
-
-export function reportSpot(
-  id: string
-): { found: boolean; hidden: boolean; reportCount: number } {
-  const target = spots.find((s) => s.id === id);
-  if (!target) return { found: false, hidden: false, reportCount: 0 };
-  target.reportCount += 1;
-  if (target.reportCount >= AUTO_HIDE_REPORT_THRESHOLD) {
-    target.isHidden = true;
+  if (!supabase) {
+    const newSpot: NatureSpot = {
+      id,
+      kind: input.kind,
+      imageUrl: input.imageUrl,
+      area: input.area,
+      sceneTag: input.sceneTag,
+      createdAt: new Date().toISOString(),
+      releaseCount: 0,
+      reportCount: 0,
+      isHidden: false,
+    };
+    memorySpots.unshift(newSpot);
+    return newSpot;
   }
-  return { found: true, hidden: target.isHidden, reportCount: target.reportCount };
+
+  // 画像を Supabase Storage (spot-images) にアップロード
+  const filePath = `${id}.jpg`;
+  const buffer = dataUrlToBuffer(input.imageUrl);
+  const { error: uploadError } = await supabase.storage
+    .from(STORAGE_BUCKET)
+    .upload(filePath, buffer, {
+      contentType: 'image/jpeg',
+      upsert: false,
+    });
+
+  if (uploadError) {
+    throw new Error(`Failed to upload image: ${uploadError.message}`);
+  }
+
+  const { data: publicUrlData } = supabase.storage
+    .from(STORAGE_BUCKET)
+    .getPublicUrl(filePath);
+
+  const { data, error } = await supabase
+    .from('spots')
+    .insert({
+      id,
+      kind: input.kind,
+      image_url: publicUrlData.publicUrl,
+      area: input.area,
+      scene_tag: input.sceneTag,
+    })
+    .select('id, kind, image_url, area, scene_tag, created_at, release_count, report_count, is_hidden')
+    .single();
+
+  if (error) {
+    // DB保存に失敗した場合はアップロード済み画像も掃除する
+    await supabase.storage.from(STORAGE_BUCKET).remove([filePath]).catch(() => {});
+    throw new Error(`Failed to insert spot: ${error.message}`);
+  }
+
+  return rowToSpot(data as SpotRow);
+}
+
+export async function incrementReleaseCount(id: string): Promise<NatureSpot | null> {
+  const supabase = getSupabaseClient();
+  if (!supabase) {
+    const target = memorySpots.find((s) => s.id === id && !s.isHidden);
+    if (!target) return null;
+    target.releaseCount += 1;
+    return target;
+  }
+
+  const { data: current, error: fetchError } = await supabase
+    .from('spots')
+    .select('id, kind, image_url, area, scene_tag, created_at, release_count, report_count, is_hidden')
+    .eq('id', id)
+    .eq('is_hidden', false)
+    .maybeSingle();
+
+  if (fetchError) {
+    throw new Error(`Failed to load spot: ${fetchError.message}`);
+  }
+  if (!current) return null;
+
+  const { data: updated, error: updateError } = await supabase
+    .from('spots')
+    .update({ release_count: (current as SpotRow).release_count + 1 })
+    .eq('id', id)
+    .select('id, kind, image_url, area, scene_tag, created_at, release_count, report_count, is_hidden')
+    .single();
+
+  if (updateError) {
+    throw new Error(`Failed to update release count: ${updateError.message}`);
+  }
+  return rowToSpot(updated as SpotRow);
+}
+
+export async function reportSpot(
+  id: string
+): Promise<{ found: boolean; hidden: boolean; reportCount: number }> {
+  const supabase = getSupabaseClient();
+  if (!supabase) {
+    const target = memorySpots.find((s) => s.id === id);
+    if (!target) return { found: false, hidden: false, reportCount: 0 };
+    target.reportCount += 1;
+    if (target.reportCount >= AUTO_HIDE_REPORT_THRESHOLD) {
+      target.isHidden = true;
+    }
+    return { found: true, hidden: target.isHidden, reportCount: target.reportCount };
+  }
+
+  const { data: current, error: fetchError } = await supabase
+    .from('spots')
+    .select('report_count')
+    .eq('id', id)
+    .maybeSingle();
+
+  if (fetchError) {
+    throw new Error(`Failed to load spot for report: ${fetchError.message}`);
+  }
+  if (!current) {
+    return { found: false, hidden: false, reportCount: 0 };
+  }
+
+  const nextCount = (current as { report_count: number }).report_count + 1;
+  const hidden = nextCount >= AUTO_HIDE_REPORT_THRESHOLD;
+
+  const { error: updateError } = await supabase
+    .from('spots')
+    .update({ report_count: nextCount, is_hidden: hidden })
+    .eq('id', id);
+
+  if (updateError) {
+    throw new Error(`Failed to report spot: ${updateError.message}`);
+  }
+
+  return { found: true, hidden, reportCount: nextCount };
 }
