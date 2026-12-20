@@ -1431,6 +1431,9 @@ export function renderHomePage(): string {
         canvas: pc,
         pw,
         ph,
+        paperRgb,
+        backRgb,
+        flapRgb,
         backColor: 'rgba(' + backRgb[0] + ',' + backRgb[1] + ',' + backRgb[2] + ',0.92)',
         flapColor: 'rgba(' + flapRgb[0] + ',' + flapRgb[1] + ',' + flapRgb[2] + ',0.94)',
       };
@@ -1443,10 +1446,10 @@ export function renderHomePage(): string {
       const f1 = foldEase(p / 0.38);
       const f2 = foldEase((p - 0.38) / 0.34);
       const f3 = foldEase((p - 0.72) / 0.24);
-      const fade = 1 - foldEase((p - 0.82) / 0.16);
+      const fade = 1 - foldEase((p - 0.82) / 0.12);
       if (fade <= 0.01) return;
 
-      const shrink = lerp(1, 0.88, f1 * 0.5 + f2 * 0.5) * lerp(1, 44 / ph, f3);
+      const shrink = lerp(1, 0.88, f1 * 0.5 + f2 * 0.5) * lerp(1, 40 / ph, f3);
       const idleTilt = -0.026;
       const tilt = lerp(idleTilt, aim + Math.PI / 2, f2);
       const halfW = pw / 2;
@@ -1500,6 +1503,9 @@ export function renderHomePage(): string {
       } else {
         const w2 = pw / 4;
         const d = f2 * w2;
+        // 最終段階（f3）で底辺の両端を少し内へ絞り、飛ぶ紙飛行機の尾翼シルエットへ滑らかに繋ぐ
+        const tailNotch = f3 * (ph * 0.16);
+        const wingPinch = f3 * (w2 * 0.32);
         ctx.shadowColor = 'rgba(0, 0, 0, 0.12)';
         ctx.shadowBlur = 8;
         ctx.shadowOffsetY = 2;
@@ -1508,8 +1514,9 @@ export function renderHomePage(): string {
         ctx.moveTo(-w2 + d, -halfH);
         ctx.lineTo(w2 - d, -halfH);
         ctx.lineTo(w2, -halfH + d);
-        ctx.lineTo(w2, halfH);
-        ctx.lineTo(-w2, halfH);
+        ctx.lineTo(w2 - wingPinch, halfH);
+        ctx.lineTo(0, halfH - tailNotch);
+        ctx.lineTo(-w2 + wingPinch, halfH);
         ctx.lineTo(-w2, -halfH + d);
         ctx.closePath();
         ctx.fill();
@@ -1608,19 +1615,22 @@ export function renderHomePage(): string {
       notifyServerRelease(s.spot, direction);
     }
 
-    function drawSleekPlane(ctx, px, py, angle, scale, alpha, blendToSky, avg, palette) {
+    function drawSleekPlane(ctx, px, py, angle, scale, alpha, blendToSky, avg, palette, paper) {
       ctx.save();
       ctx.globalAlpha = alpha;
       ctx.translate(px, py);
       ctx.rotate(angle);
       ctx.scale(scale, scale);
 
-      const wr = Math.round(lerp(palette.wingTop[0], avg.r, blendToSky * 0.65));
-      const wg = Math.round(lerp(palette.wingTop[1], avg.g, blendToSky * 0.65));
-      const wb = Math.round(lerp(palette.wingTop[2], avg.b, blendToSky * 0.65));
-      const sr = Math.round(lerp(palette.wingFold[0], avg.r, blendToSky * 0.7));
-      const sg = Math.round(lerp(palette.wingFold[1], avg.g, blendToSky * 0.7));
-      const sb = Math.round(lerp(palette.wingFold[2], avg.b, blendToSky * 0.7));
+      // 折っていた紙と同じ色を使い、飛び立つ瞬間だけすり替わって見える違和感をなくす
+      const baseTop = paper ? paper.backRgb : palette.wingTop;
+      const baseFold = paper ? paper.flapRgb : palette.wingFold;
+      const wr = Math.round(lerp(baseTop[0], avg.r, blendToSky * 0.65));
+      const wg = Math.round(lerp(baseTop[1], avg.g, blendToSky * 0.65));
+      const wb = Math.round(lerp(baseTop[2], avg.b, blendToSky * 0.65));
+      const sr = Math.round(lerp(baseFold[0], avg.r, blendToSky * 0.7));
+      const sg = Math.round(lerp(baseFold[1], avg.g, blendToSky * 0.7));
+      const sb = Math.round(lerp(baseFold[2], avg.b, blendToSky * 0.7));
 
       ctx.shadowColor = palette.glow;
       ctx.shadowBlur = blendToSky < 0.8 ? 10 : 3;
@@ -1731,9 +1741,9 @@ export function renderHomePage(): string {
         }
 
         drawFoldingPaper(ctx, s, x, y, p, aimAngle);
-        const planeAlpha = foldEase((p - 0.78) / 0.2);
+        const planeAlpha = foldEase((p - 0.8) / 0.16);
         if (planeAlpha > 0.01) {
-          drawSleekPlane(ctx, x, y, aimAngle, 0.95, planeAlpha, 0, avg, palette);
+          drawSleekPlane(ctx, x, y, aimAngle, 0.95, planeAlpha, 0, avg, palette, s.paper);
         }
 
         if (!s.dragging && !s.autoFinishing && p < 0.02) {
@@ -1806,7 +1816,7 @@ export function renderHomePage(): string {
 
         const scale = Math.max(0.07, 0.98 * Math.pow(1 - easeOut, 1.55));
         const alpha = rawT > 0.78 ? Math.max(0, (1 - rawT) / 0.22) : 1;
-        drawSleekPlane(ctx, pos.x, pos.y, angle, scale, alpha, rawT, avg, palette);
+        drawSleekPlane(ctx, pos.x, pos.y, angle, scale, alpha, rawT, avg, palette, s.paper);
 
         if (rawT >= 1) {
           ctx.clearRect(0, 0, W, H);
