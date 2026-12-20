@@ -482,22 +482,71 @@ export function renderHomePage(): string {
       justify-content: center;
     }
 
-    /* スマホで写真＋入力欄＋ボタンがスクロールなしで見えるよう最適化 */
+    /* スマホで写真＋入力欄＋ボタンが見やすく、演出中は画面いっぱいに没入 */
     @media (max-width: 600px) {
-      body.dragging-lock {
-      user-select: none;
-      -webkit-user-select: none;
-    }
-
-    header { padding: 14px 16px 10px; }
+      header { padding: 14px 16px 10px; }
       main { padding: 12px 16px 40px; }
       .canvas-stage {
-        aspect-ratio: 16 / 10;
-        min-height: 210px;
-        max-height: 36dvh;
+        aspect-ratio: 4 / 3;
+        min-height: 250px;
+        max-height: 44dvh;
       }
       .release-row { flex-direction: column; align-items: stretch; }
       .release-box { padding: 12px 14px; }
+
+      body.stage-fullscreen {
+        overflow: hidden;
+      }
+      body.stage-fullscreen .canvas-stage {
+        position: fixed;
+        inset: 0;
+        width: 100vw;
+        height: 100dvh;
+        min-height: 0;
+        max-height: none;
+        aspect-ratio: auto;
+        z-index: 90;
+      }
+      body.stage-fullscreen .stage-top {
+        top: max(16px, env(safe-area-inset-top));
+        left: 16px;
+        right: 16px;
+      }
+      body.stage-fullscreen .swipe-hud {
+        bottom: max(28px, env(safe-area-inset-bottom));
+        left: 20px;
+        right: 20px;
+        gap: 12px;
+      }
+      body.stage-fullscreen .swipe-guide-text {
+        font-size: 0.9rem;
+        text-align: center;
+      }
+      body.stage-fullscreen .after-panel.visible {
+        position: fixed;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        z-index: 95;
+        background: rgba(15, 15, 15, 0.42);
+        backdrop-filter: blur(8px);
+        -webkit-backdrop-filter: blur(8px);
+        border-top: none;
+        padding: 20px 20px max(28px, env(safe-area-inset-bottom));
+      }
+      body.stage-fullscreen .after-panel p {
+        color: rgba(255, 255, 255, 0.92);
+      }
+      body.stage-fullscreen .after-panel .primary-btn {
+        background: #ffffff;
+        color: #111111;
+        border-color: #ffffff;
+      }
+      body.stage-fullscreen .after-panel .ghost-btn {
+        background: rgba(255, 255, 255, 0.16);
+        color: #ffffff;
+        border-color: rgba(255, 255, 255, 0.35);
+      }
     }
 
     /* 下部：他の場所サムネイル（普段は折りたたんで情報量を抑える） */
@@ -1043,7 +1092,7 @@ export function renderHomePage(): string {
     function resetToIdle() {
       stageState = 'idle';
       activeSession = null;
-      document.body.classList.remove('dragging-lock');
+      document.body.classList.remove('dragging-lock', 'stage-fullscreen');
       const stage = document.getElementById('canvasStage');
       stage.classList.remove('interactive', 'immersed');
       document.getElementById('swipeHud').classList.remove('visible');
@@ -1196,6 +1245,7 @@ export function renderHomePage(): string {
     function startInteractiveRelease(text, spot) {
       stageState = 'interactive';
       document.body.classList.remove('dragging-lock');
+      document.body.classList.add('stage-fullscreen');
       const stage = document.getElementById('canvasStage');
       const canvas = document.getElementById('effectCanvas');
       const hud = document.getElementById('swipeHud');
