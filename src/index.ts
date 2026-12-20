@@ -2,6 +2,7 @@ import { serve } from '@hono/node-server';
 import { serveStatic } from '@hono/node-server/serve-static';
 import { Hono } from 'hono';
 import { classifyNatureKind, isPhotoTooDark } from './natureAlgorithm.js';
+import { toFuzzyTimeJst } from './privacy.js';
 import {
   createSpot,
   incrementReleaseCount,
@@ -33,15 +34,6 @@ const VALID_SCENE_TAGS = new Set<string>(SCENE_TAGS);
 
 app.use('/samples/*', serveStatic({ root: './public' }));
 app.use('/sounds/*', serveStatic({ root: './public' }));
-
-function toFuzzyTimeJst(iso: string): string {
-  const date = new Date(iso);
-  const jst = new Date(date.getTime() + 9 * 60 * 60 * 1000);
-  const month = jst.getUTCMonth() + 1;
-  const day = jst.getUTCDate();
-  const startHour = Math.floor(jst.getUTCHours() / 3) * 3;
-  return `${month}/${day} ${startHour}〜${startHour + 3}時`;
-}
 
 function toPublicSpot(spot: NatureSpot): PublicNatureSpot {
   return {
