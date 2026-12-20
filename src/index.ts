@@ -1,8 +1,8 @@
 import { serve } from '@hono/node-server';
 import { serveStatic } from '@hono/node-server/serve-static';
 import { Hono } from 'hono';
-import { classifyNatureKind, isPhotoTooDark } from './natureAlgorithm.js';
 import { toFuzzyTimeJst } from './privacy.js';
+import { classifySkyKind, isPhotoTooDark } from './skyAlgorithm.js';
 import {
   createSpot,
   incrementReleaseCount,
@@ -12,12 +12,14 @@ import {
 } from './store.js';
 import {
   AREAS,
+  REPORT_REASONS,
   SCENE_TAGS,
+  SKY_KINDS,
   type Area,
-  type NatureSpot,
-  type PublicNatureSpot,
+  type PublicSkySpot,
   type SceneTag,
-  type SpotKind,
+  type SkyKind,
+  type SkySpot,
 } from './types.js';
 import { renderHomePage } from './views/home.js';
 
@@ -31,11 +33,13 @@ try {
 const app = new Hono();
 const VALID_AREAS = new Set<string>(AREAS);
 const VALID_SCENE_TAGS = new Set<string>(SCENE_TAGS);
+const VALID_SKY_KINDS = new Set<string>(SKY_KINDS.map((k) => k.id));
+const VALID_REPORT_REASONS = new Set<string>(REPORT_REASONS);
 
 app.use('/samples/*', serveStatic({ root: './public' }));
 app.use('/sounds/*', serveStatic({ root: './public' }));
 
-function toPublicSpot(spot: NatureSpot): PublicNatureSpot {
+function toPublicSpot(spot: SkySpot): PublicSkySpot {
   return {
     id: spot.id,
     kind: spot.kind,
@@ -69,7 +73,7 @@ app.get('/api/spots', async (c) => {
   }
 });
 
-// 色(RGB)から「空」か「土」か、および暗すぎないかを判定
+// 色(RGB)から空の種類（青空/夕空・朝焼け/曇り空/夜空）と暗さを判定
 app.post('/api/classify', async (c) => {
   const body = await c.req.json().catch(() => null);
   const rgb = body?.rgb as { r?: unknown; g?: unknown; b?: unknown } | undefined;
@@ -81,12 +85,12 @@ app.post('/api/classify', async (c) => {
   ) {
     return c.json({ error: 'RGB値が不正です。' }, 400);
   }
-  const kind = classifyNatureKind(rgb.r, rgb.g, rgb.b);
+  const kind = classifySkyKind(rgb.r, rgb.g, rgb.b);
   const tooDark = isPhotoTooDark(rgb.r, rgb.g, rgb.b);
   return c.json({ kind, tooDark });
 });
 
-// 新しい「空」または「土」を差し出す
+// 新しい「空」を投稿する
 app.post('/api/spots', async (c) => {
   const body = await c.req.json().catch(() => null);
   if (!body || typeof body !== 'object') {
@@ -110,21 +114,21 @@ app.post('/api/spots', async (c) => {
   }
 
   if (typeof area !== 'string' || !VALID_AREAS.has(area)) {
-    return c.json({ error: 'エリアの指定が正しくありません。' }, 400);
+    return c.json({ error: '場所の指定が正しくありません。' }, 400);
   }
 
-  let resolvedKind: SpotKind;
-  if (kind === 'sky' || kind === 'soil') {
-    resolvedKind = kind;
+  let resolvedKind: SkyKind;
+  if (typeof kind === 'string' && VALID_SKY_KINDS.has(kind)) {
+    resolvedKind = kind as SkyKind;
   } else if (
     rgb &&
     typeof rgb.r === 'number' &&
     typeof rgb.g === 'number' &&
     typeof rgb.b === 'number'
   ) {
-    resolvedKind = classifyNatureKind(rgb.r, rgb.g, rgb.b);
+    resolvedKind = classifySkyKind(rgb.r, rgb.g, rgb.b);
   } else {
-    resolvedKind = 'sky';
+    resolvedKind = 'blue';
   }
 
   const resolvedSceneTag: SceneTag =
@@ -146,12 +150,12 @@ app.post('/api/spots', async (c) => {
   }
 });
 
-// 誰かがそっと手放したカウントを増やす（悩みテキスト自体は一切受け取らない）
+// 誰かがそっと手放したカウントを増やす（言葉テキスト自体は一切受け取らない）
 app.post('/api/spots/:id/release', async (c) => {
   try {
     const updated = await incrementReleaseCount(c.req.param('id'));
     if (!updated) {
-      return c.json({ error: '対象のスポットが見つかりません。' }, 404);
+      return c.json({ error: '対象の空が見つかりません。' }, 404);
     }
     return c.json({ ok: true, releaseCount: updated.releaseCount });
   } catch (err) {
@@ -160,12 +164,19 @@ app.post('/api/spots/:id/release', async (c) => {
   }
 });
 
-// 写真の報告（3回で自動非表示）
+// 写真の報告（3回で自動非表示・理由も保存）
 app.post('/api/spots/:id/report', async (c) => {
   try {
-    const result = await reportSpot(c.req.param('id'));
+    const body = await c.req.json().catch(() => null);
+    const rawReason =
+      body && typeof body === 'object' && typeof (body as { reason?: unknown }).reason === 'string'
+        ? (body as { reason: string }).reason
+        : '';
+    const reason = VALID_REPORT_REASONS.has(rawReason) ? rawReason : '';
+
+    const result = await reportSpot(c.req.param('id'), reason);
     if (!result.found) {
-      return c.json({ error: '対象のスポットが見つかりません。' }, 404);
+      return c.json({ error: '対象の空が見つかりません。' }, 404);
     }
     return c.json({ ok: true, hidden: result.hidden, reportCount: result.reportCount });
   } catch (err) {

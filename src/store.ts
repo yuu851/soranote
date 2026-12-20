@@ -1,12 +1,12 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
-import type { Area, NatureSpot, SceneTag, SpotKind } from './types.js';
+import type { Area, SceneTag, SkyKind, SkySpot } from './types.js';
 
 export const AUTO_HIDE_REPORT_THRESHOLD = 3;
 const STORAGE_BUCKET = 'spot-images';
 
 interface SpotRow {
   id: string;
-  kind: SpotKind;
+  kind: SkyKind;
   image_url: string;
   area: string;
   scene_tag: string;
@@ -16,7 +16,7 @@ interface SpotRow {
   is_hidden: boolean;
 }
 
-function rowToSpot(row: SpotRow): NatureSpot {
+function rowToSpot(row: SpotRow): SkySpot {
   return {
     id: row.id,
     kind: row.kind,
@@ -58,10 +58,10 @@ export function isSupabaseEnabled(): boolean {
 }
 
 // Supabase未設定時（ローカル単体テストなど）のフォールバック用データ
-const memorySpots: NatureSpot[] = [
+const memorySpots: SkySpot[] = [
   {
     id: 'spot-sky-blue',
-    kind: 'sky',
+    kind: 'blue',
     imageUrl: '/samples/blue.jpg',
     area: '北海道',
     sceneTag: '朝早く',
@@ -71,19 +71,19 @@ const memorySpots: NatureSpot[] = [
     isHidden: false,
   },
   {
-    id: 'spot-soil-forest',
-    kind: 'soil',
-    imageUrl: '/samples/soil-forest.jpg',
+    id: 'spot-sky-dawn',
+    kind: 'sunset',
+    imageUrl: '/samples/dawn.jpg',
     area: '長野県',
-    sceneTag: '雨上がり',
-    createdAt: new Date(Date.now() - 1000 * 60 * 65).toISOString(),
+    sceneTag: '朝早く',
+    createdAt: new Date(Date.now() - 1000 * 60 * 95).toISOString(),
     releaseCount: 3,
     reportCount: 0,
     isHidden: false,
   },
   {
     id: 'spot-sky-sunset',
-    kind: 'sky',
+    kind: 'sunset',
     imageUrl: '/samples/sunset.jpg',
     area: '京都府',
     sceneTag: '帰り道',
@@ -93,19 +93,19 @@ const memorySpots: NatureSpot[] = [
     isHidden: false,
   },
   {
-    id: 'spot-soil-earth',
-    kind: 'soil',
-    imageUrl: '/samples/soil-earth.jpg',
+    id: 'spot-sky-afterrain',
+    kind: 'cloudy',
+    imageUrl: '/samples/after-rain.jpg',
     area: '静岡県',
-    sceneTag: '公園',
-    createdAt: new Date(Date.now() - 1000 * 60 * 210).toISOString(),
+    sceneTag: '雨上がり',
+    createdAt: new Date(Date.now() - 1000 * 60 * 200).toISOString(),
     releaseCount: 2,
     reportCount: 0,
     isHidden: false,
   },
   {
     id: 'spot-sky-cloudy',
-    kind: 'sky',
+    kind: 'cloudy',
     imageUrl: '/samples/cloudy.jpg',
     area: '神奈川県',
     sceneTag: 'ベランダ',
@@ -116,7 +116,7 @@ const memorySpots: NatureSpot[] = [
   },
   {
     id: 'spot-sky-night',
-    kind: 'sky',
+    kind: 'night',
     imageUrl: '/samples/night.jpg',
     area: '日本のどこか',
     sceneTag: '静かな夜',
@@ -133,7 +133,7 @@ function dataUrlToBuffer(dataUrl: string): Buffer {
   return Buffer.from(base64, 'base64');
 }
 
-export async function listVisibleSpots(): Promise<NatureSpot[]> {
+export async function listVisibleSpots(): Promise<SkySpot[]> {
   const supabase = getSupabaseClient();
   if (!supabase) {
     return memorySpots.filter((s) => !s.isHidden);
@@ -153,16 +153,16 @@ export async function listVisibleSpots(): Promise<NatureSpot[]> {
 }
 
 export async function createSpot(input: {
-  kind: SpotKind;
+  kind: SkyKind;
   imageUrl: string;
   area: Area;
   sceneTag: SceneTag;
-}): Promise<NatureSpot> {
+}): Promise<SkySpot> {
   const id = `spot-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
   const supabase = getSupabaseClient();
 
   if (!supabase) {
-    const newSpot: NatureSpot = {
+    const newSpot: SkySpot = {
       id,
       kind: input.kind,
       imageUrl: input.imageUrl,
@@ -177,7 +177,6 @@ export async function createSpot(input: {
     return newSpot;
   }
 
-  // 画像を Supabase Storage (spot-images) にアップロード
   const filePath = `${id}.jpg`;
   const buffer = dataUrlToBuffer(input.imageUrl);
   const { error: uploadError } = await supabase.storage
@@ -208,7 +207,6 @@ export async function createSpot(input: {
     .single();
 
   if (error) {
-    // DB保存に失敗した場合はアップロード済み画像も掃除する
     await supabase.storage.from(STORAGE_BUCKET).remove([filePath]).catch(() => {});
     throw new Error(`Failed to insert spot: ${error.message}`);
   }
@@ -216,7 +214,7 @@ export async function createSpot(input: {
   return rowToSpot(data as SpotRow);
 }
 
-export async function incrementReleaseCount(id: string): Promise<NatureSpot | null> {
+export async function incrementReleaseCount(id: string): Promise<SkySpot | null> {
   const supabase = getSupabaseClient();
   if (!supabase) {
     const target = memorySpots.find((s) => s.id === id && !s.isHidden);
@@ -251,8 +249,10 @@ export async function incrementReleaseCount(id: string): Promise<NatureSpot | nu
 }
 
 export async function reportSpot(
-  id: string
+  id: string,
+  reason = ''
 ): Promise<{ found: boolean; hidden: boolean; reportCount: number }> {
+  const sanitizedReason = reason.trim().slice(0, 80);
   const supabase = getSupabaseClient();
   if (!supabase) {
     const target = memorySpots.find((s) => s.id === id);
@@ -282,7 +282,11 @@ export async function reportSpot(
 
   const { error: updateError } = await supabase
     .from('spots')
-    .update({ report_count: nextCount, is_hidden: hidden })
+    .update({
+      report_count: nextCount,
+      is_hidden: hidden,
+      last_report_reason: sanitizedReason,
+    })
     .eq('id', id);
 
   if (updateError) {

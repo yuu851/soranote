@@ -1,4 +1,11 @@
-export type SpotKind = 'sky' | 'soil';
+export type SkyKind = 'blue' | 'sunset' | 'cloudy' | 'night';
+
+export const SKY_KINDS: readonly { id: SkyKind; label: string }[] = [
+  { id: 'blue', label: '青空' },
+  { id: 'sunset', label: '夕空・朝焼け' },
+  { id: 'cloudy', label: '曇り空' },
+  { id: 'night', label: '夜空' },
+] as const;
 
 export const AREA_GROUPS = [
   {
@@ -43,29 +50,29 @@ export const SCENE_TAGS = [
 export type SceneTag = (typeof SCENE_TAGS)[number];
 
 export const REPORT_REASONS = [
-  '空・土以外の不適切な画像',
+  '空以外の不適切な画像',
   '個人情報や特定できる要素が写っている',
   'スパム・宣伝',
 ] as const;
 
-export interface NatureSpot {
+export interface SkySpot {
   id: string;
-  kind: SpotKind;
+  kind: SkyKind;
   imageUrl: string;
   area: Area;
   /** 風景の気配タグ（任意・選択式） */
   sceneTag: SceneTag;
   /** サーバー内部用の正確な日時（他ユーザーには3時間単位でぼかして公開） */
   createdAt: string;
-  /** この場所で誰かがそっと手放した回数（悩みの中身は一切保存しない） */
+  /** この空で誰かがそっと手放した回数（言葉の中身は一切保存しない） */
   releaseCount: number;
   reportCount: number;
   isHidden: boolean;
 }
 
-export interface PublicNatureSpot {
+export interface PublicSkySpot {
   id: string;
-  kind: SpotKind;
+  kind: SkyKind;
   imageUrl: string;
   area: Area;
   sceneTag: SceneTag;
