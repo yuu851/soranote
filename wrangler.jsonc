@@ -1,0 +1,8 @@
+{
+  "name": "sora-note",
+  "main": "src/worker.ts",
+  "compatibility_date": "2025-01-01",
+  "assets": {
+    "directory": "./public"
+  }
+}

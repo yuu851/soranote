@@ -56,31 +56,41 @@ function rowToSpot(row: SpotRow): SkySpot {
   };
 }
 
-let cachedClient: SupabaseClient | null | undefined;
-
-function getSupabaseClient(): SupabaseClient | null {
-  if (cachedClient !== undefined) return cachedClient;
-
-  const url = process.env.SUPABASE_URL?.trim();
-  const key = (
-    process.env.SUPABASE_SECRET_KEY ||
-    process.env.SUPABASE_SERVICE_ROLE_KEY ||
-    ''
-  ).trim();
-
-  if (!url || !key) {
-    cachedClient = null;
-    return null;
-  }
-
-  cachedClient = createClient(url, key, {
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
-  return cachedClient;
+export interface SupabaseEnv {
+  url?: string;
+  key?: string;
 }
 
-export function isSupabaseEnabled(): boolean {
-  return getSupabaseClient() !== null;
+const clientCache = new Map<string, SupabaseClient>();
+
+function resolveEnv(env?: SupabaseEnv): { url: string; key: string } {
+  const url = (env?.url ?? process.env.SUPABASE_URL ?? '').trim();
+  const key = (
+    env?.key ??
+    process.env.SUPABASE_SECRET_KEY ??
+    process.env.SUPABASE_SERVICE_ROLE_KEY ??
+    ''
+  ).trim();
+  return { url, key };
+}
+
+function getSupabaseClient(env?: SupabaseEnv): SupabaseClient | null {
+  const { url, key } = resolveEnv(env);
+  if (!url || !key) return null;
+
+  const cacheKey = `${url}|${key}`;
+  const existing = clientCache.get(cacheKey);
+  if (existing) return existing;
+
+  const client = createClient(url, key, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+  clientCache.set(cacheKey, client);
+  return client;
+}
+
+export function isSupabaseEnabled(env?: SupabaseEnv): boolean {
+  return getSupabaseClient(env) !== null;
 }
 
 // Supabase未設定時（ローカル単体テストなど）のフォールバック用データ
@@ -171,14 +181,20 @@ const memorySpots: SkySpot[] = [
   },
 ];
 
-function dataUrlToBuffer(dataUrl: string): Buffer {
+// Node.js / Cloudflare Workers 両方で動く Base64 → Uint8Array 変換
+function dataUrlToBytes(dataUrl: string): Uint8Array {
   const prefix = 'data:image/jpeg;base64,';
   const base64 = dataUrl.startsWith(prefix) ? dataUrl.slice(prefix.length) : dataUrl;
-  return Buffer.from(base64, 'base64');
+  const binary = atob(base64);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  return bytes;
 }
 
-export async function listVisibleSpots(): Promise<SkySpot[]> {
-  const supabase = getSupabaseClient();
+export async function listVisibleSpots(env?: SupabaseEnv): Promise<SkySpot[]> {
+  const supabase = getSupabaseClient(env);
   if (!supabase) {
     return memorySpots.filter((s) => !s.isHidden);
   }
@@ -196,18 +212,21 @@ export async function listVisibleSpots(): Promise<SkySpot[]> {
   return (data as SpotRow[]).map(rowToSpot);
 }
 
-export async function createSpot(input: {
-  kind: SkyKind;
-  imageUrl: string;
-  area: Area;
-  country?: string;
-  sceneTag: SceneTag;
-  takenBucket?: TakenBucket;
-}): Promise<SkySpot> {
+export async function createSpot(
+  input: {
+    kind: SkyKind;
+    imageUrl: string;
+    area: Area;
+    country?: string;
+    sceneTag: SceneTag;
+    takenBucket?: TakenBucket;
+  },
+  env?: SupabaseEnv
+): Promise<SkySpot> {
   const id = `spot-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
   const country = sanitizeCountry(input.country || '');
   const takenBucket: TakenBucket = input.takenBucket || '';
-  const supabase = getSupabaseClient();
+  const supabase = getSupabaseClient(env);
 
   if (!supabase) {
     const newSpot: SkySpot = {
@@ -229,10 +248,10 @@ export async function createSpot(input: {
   }
 
   const filePath = `${id}.jpg`;
-  const buffer = dataUrlToBuffer(input.imageUrl);
+  const bytes = dataUrlToBytes(input.imageUrl);
   const { error: uploadError } = await supabase.storage
     .from(STORAGE_BUCKET)
-    .upload(filePath, buffer, {
+    .upload(filePath, bytes, {
       contentType: 'image/jpeg',
       upsert: false,
     });
@@ -269,10 +288,11 @@ export async function createSpot(input: {
 
 export async function incrementReleaseCount(
   id: string,
-  rawDirection?: unknown
+  rawDirection?: unknown,
+  env?: SupabaseEnv
 ): Promise<SkySpot | null> {
   const direction = normalizeDirection(rawDirection);
-  const supabase = getSupabaseClient();
+  const supabase = getSupabaseClient(env);
   if (!supabase) {
     const target = memorySpots.find((s) => s.id === id && !s.isHidden);
     if (!target) return null;
@@ -324,10 +344,11 @@ export async function incrementReleaseCount(
 
 export async function reportSpot(
   id: string,
-  reason = ''
+  reason = '',
+  env?: SupabaseEnv
 ): Promise<{ found: boolean; hidden: boolean; reportCount: number }> {
   const sanitizedReason = reason.trim().slice(0, 80);
-  const supabase = getSupabaseClient();
+  const supabase = getSupabaseClient(env);
   if (!supabase) {
     const target = memorySpots.find((s) => s.id === id);
     if (!target) return { found: false, hidden: false, reportCount: 0 };
