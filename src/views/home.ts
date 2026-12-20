@@ -989,6 +989,8 @@ export function renderHomePage(): string {
     let stageState = 'idle';
     let activeSession = null;
     let afterTimer = null;
+    let contrailTargets = [];
+    let boostedTrailIndices = new Set();
 
     let uploadImageDataUrl = null;
     let uploadDetectedRgb = null;
@@ -1094,6 +1096,7 @@ export function renderHomePage(): string {
       const ctx = canvas.getContext('2d');
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, W, H);
+      contrailTargets = [];
 
       if (!spot || !spot.releaseCount) return;
       const dirs = Array.isArray(spot.recentDirections) ? spot.recentDirections.slice(-3) : [];
@@ -1128,6 +1131,8 @@ export function renderHomePage(): string {
           cy1 = (sy + ey) / 2 - H * (0.04 + r2 * 0.05);
         }
 
+        if (boostedTrailIndices.has(i)) continue;
+
         const grad = ctx.createLinearGradient(sx, sy, ex, ey);
         const alphaBase = isNight ? 0.11 : isSunset ? 0.24 : 0.22;
         const rgb = isNight ? '220,232,255' : isSunset ? '255,238,224' : '255,255,255';
@@ -1146,13 +1151,19 @@ export function renderHomePage(): string {
         ctx.shadowBlur = isNight ? 9 : 6;
         ctx.stroke();
 
-        if (isNight) {
-          ctx.beginPath();
-          ctx.arc(ex, ey, 1.4, 0, Math.PI * 2);
-          ctx.fillStyle = 'rgba(' + rgb + ',0.32)';
-          ctx.fill();
-        }
+        // タップして応援できることを示す控えめな光点
+        ctx.beginPath();
+        ctx.arc(ex, ey, 2.4, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(' + rgb + ',' + (isNight ? 0.56 : 0.52) + ')';
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(ex, ey, 7.5, 0, Math.PI * 2);
+        ctx.strokeStyle = 'rgba(' + rgb + ',0.2)';
+        ctx.lineWidth = 1;
+        ctx.stroke();
         ctx.restore();
+
+        contrailTargets.push({ idx: i, sx, sy, ex, ey, cx1, cy1 });
       }
     }
 
@@ -1201,6 +1212,7 @@ export function renderHomePage(): string {
     }
 
     function renderStage() {
+      boostedTrailIndices = new Set();
       resetToIdle();
       const spot = getCurrentSpot();
       const stageImg = document.getElementById('stageImg');
@@ -2090,7 +2102,7 @@ export function renderHomePage(): string {
       document.getElementById('stripModal').classList.remove('open');
     });
 
-    function playTailwindBreeze(spot) {
+    function playTailwindBreeze(spot, target) {
       const stage = document.getElementById('canvasStage');
       const canvas = document.getElementById('effectCanvas');
       const dpr = window.devicePixelRatio || 1;
@@ -2106,23 +2118,24 @@ export function renderHomePage(): string {
       const totalMs = prefersReduced ? 600 : 2400;
       const startAt = performance.now();
       const rgb = spot.kind === 'night' ? '220,232,255' : spot.kind === 'sunset' ? '255,240,226' : '255,255,255';
-      // 手前（下・広め）から空の奥（上・消失点付近）へ吹き抜ける追い風の線
-      const vx = W * 0.5;
-      const vy = H * 0.12;
+      // 選んだ飛行機雲の終点（または中央上部）へ、手前（下）から奥へ吹き抜ける
+      const vx = target ? target.ex : W * 0.5;
+      const vy = target ? target.ey : H * 0.12;
+      const startSpread = target ? 0.24 : 0.36;
+      const baseCenter = target ? Math.max(0.2, Math.min(0.8, target.sx / W)) : 0.5;
       const streams = [
-        { x0: 0.14, delay: 0.0, w: 2.2, len: 0.24 },
-        { x0: 0.30, delay: 0.06, w: 1.9, len: 0.28 },
-        { x0: 0.44, delay: 0.12, w: 2.4, len: 0.30 },
-        { x0: 0.56, delay: 0.04, w: 2.0, len: 0.26 },
-        { x0: 0.70, delay: 0.15, w: 1.8, len: 0.27 },
-        { x0: 0.86, delay: 0.09, w: 2.2, len: 0.23 },
+        { x0: baseCenter - startSpread, delay: 0.0, w: 2.2, len: 0.24 },
+        { x0: baseCenter - startSpread * 0.55, delay: 0.06, w: 1.9, len: 0.28 },
+        { x0: baseCenter - startSpread * 0.18, delay: 0.12, w: 2.4, len: 0.30 },
+        { x0: baseCenter + startSpread * 0.18, delay: 0.04, w: 2.0, len: 0.26 },
+        { x0: baseCenter + startSpread * 0.55, delay: 0.15, w: 1.8, len: 0.27 },
+        { x0: baseCenter + startSpread, delay: 0.09, w: 2.2, len: 0.23 },
       ];
 
       function pointAt(x0, z) {
-        // z: 0（手前・下）〜 1（空の奥・上）を遠近感付きで補間
         const p = 1 - Math.pow(1 - z, 1.85);
         return {
-          x: lerp(W * x0, vx, p * 0.82),
+          x: lerp(W * x0, vx, p * 0.88),
           y: lerp(H * 0.94, vy, p),
         };
       }
@@ -2150,7 +2163,7 @@ export function renderHomePage(): string {
           ctx.beginPath();
           ctx.moveTo(a.x, a.y);
           ctx.quadraticCurveTo(
-            lerp(a.x, b.x, 0.5) + (st.x0 - 0.5) * 18 * (1 - lt),
+            lerp(a.x, b.x, 0.5) + (st.x0 - baseCenter) * 18 * (1 - lt),
             lerp(a.y, b.y, 0.5),
             b.x,
             b.y
@@ -2172,15 +2185,19 @@ export function renderHomePage(): string {
       requestAnimationFrame(frame);
     }
 
-    document.getElementById('sendWindBtn').addEventListener('click', () => {
-      if (stageState !== 'idle') return;
-      const spot = getCurrentSpot();
-      if (!spot || !spot.releaseCount) return;
+    function triggerWindForTrail(spot, target) {
+      if (stageState !== 'idle' || !spot || !spot.releaseCount) return;
       const btn = document.getElementById('sendWindBtn');
       btn.disabled = true;
+      if (target) {
+        boostedTrailIndices.add(target.idx);
+        drawContrailRemnants(spot);
+      }
       playWindSound();
-      playTailwindBreeze(spot);
-      document.getElementById('placeSub').textContent = 'そっと追い風を送りました';
+      playTailwindBreeze(spot, target);
+      document.getElementById('placeSub').textContent = target
+        ? 'その1機に、そっと追い風を送りました'
+        : 'そっと追い風を送りました';
 
       fetch('/api/spots/' + encodeURIComponent(spot.id) + '/wind', { method: 'POST' })
         .then((r) => r.json())
@@ -2190,13 +2207,40 @@ export function renderHomePage(): string {
             const isMine = getMySpotIds().includes(spot.id);
             document.getElementById('placeSub').textContent = isMine
               ? 'あなたの空から、' + spot.releaseCount + '機の紙飛行機が飛び立ちました・追い風 ' + spot.windCount + '回'
-              : 'そっと追い風を送りました（合計 ' + spot.windCount + '回）';
+              : (target ? 'その1機に追い風を送りました' : 'そっと追い風を送りました') + '（合計 ' + spot.windCount + '回）';
           }
         })
         .catch(() => {})
         .finally(() => {
-          setTimeout(() => { btn.disabled = false; }, 1400);
+          setTimeout(() => { btn.disabled = false; }, 1200);
         });
+    }
+
+    document.getElementById('sendWindBtn').addEventListener('click', () => {
+      const spot = getCurrentSpot();
+      const target = contrailTargets.length ? contrailTargets[0] : null;
+      triggerWindForTrail(spot, target);
+    });
+
+    canvasStageEl.addEventListener('click', (e) => {
+      if (stageState !== 'idle' || !contrailTargets.length) return;
+      const pt = getStagePoint(e);
+      let closest = null;
+      let minDist = 42;
+      for (const tr of contrailTargets) {
+        const dEnd = Math.hypot(pt.x - tr.ex, pt.y - tr.ey);
+        const midX = (tr.sx + tr.ex) * 0.5;
+        const midY = (tr.sy + tr.ey) * 0.5;
+        const dMid = Math.hypot(pt.x - midX, pt.y - midY);
+        const d = Math.min(dEnd, dMid);
+        if (d < minDist) {
+          minDist = d;
+          closest = tr;
+        }
+      }
+      if (closest) {
+        triggerWindForTrail(getCurrentSpot(), closest);
+      }
     });
 
     document.getElementById('lastSpotBtn').addEventListener('click', () => {
