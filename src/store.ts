@@ -3,7 +3,7 @@ import type { Area, PublicPlane, SceneTag, SkyKind, SkySpot, TakenBucket } from 
 
 export const AUTO_HIDE_REPORT_THRESHOLD = 3;
 export const MAX_RECENT_DIRECTIONS = 4;
-export const MAX_RECENT_PLANES = 3;
+export const MAX_RECENT_PLANES = 4;
 export const MAX_SUMMARY_PLANE_IDS = 20;
 const STORAGE_BUCKET = 'spot-images';
 const SPOT_SELECT_COLUMNS =

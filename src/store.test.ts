@@ -70,11 +70,11 @@ describe('store (memory fallback mode)', () => {
     assert.equal(fifth.spot.releaseCount, 5);
     assert.deepEqual(fifth.spot.recentDirections, [-1, 0, 0.75, 1]);
 
-    // listRecentPlanesBySpotIds returns up to 3 latest planes
+    // listRecentPlanesBySpotIds returns up to 4 latest planes
     const recentMap = await listRecentPlanesBySpotIds([created.id]);
     const recent = recentMap.get(created.id) || [];
-    assert.equal(recent.length, 3);
-    assert.equal(recent[2].id, fifth.planeId);
+    assert.equal(recent.length, 4);
+    assert.equal(recent[3].id, fifth.planeId);
 
     const missing = await incrementReleaseCount('non-existent-id', 0.2);
     assert.equal(missing, null);

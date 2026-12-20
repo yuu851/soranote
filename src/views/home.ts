@@ -1040,6 +1040,8 @@ export function renderHomePage(): string {
     let contrailTargets = [];
     let boostedTrailIndices = new Set();
     let boostingTrails = new Map();
+    let fadingInTrails = new Map();
+    let localLaunchedTrailBySpot = new Map();
     let contrailPulseRaf = null;
 
     let uploadImageDataUrl = null;
@@ -1210,6 +1212,18 @@ export function renderHomePage(): string {
         let trailFade = 1;
         let disperse = 0;
         let isBoosting = false;
+        let fadeInAlpha = 1;
+
+        if (tr.key && fadingInTrails.has(tr.key)) {
+          const finfo = fadingInTrails.get(tr.key);
+          const ft = Math.min(1, (now - finfo.startedAt) / finfo.durationMs);
+          if (ft >= 1) {
+            fadingInTrails.delete(tr.key);
+          } else {
+            fadeInAlpha = 1 - Math.pow(1 - ft, 2);
+          }
+        }
+        trailFade *= fadeInAlpha;
 
         if (boostingTrails.has(tr.idx)) {
           const info = boostingTrails.get(tr.idx);
@@ -1261,8 +1275,8 @@ export function renderHomePage(): string {
         ctx.shadowBlur = (isNight ? 8 : 5) + disperse * 14;
         ctx.stroke();
 
-        // C: タップして応援できる終点の丸と輪（応援開始と同時に両方消す）
-        if (!isBoosting) {
+        // C: タップして応援できる終点の丸と輪（応援開始と同時に両方消す／出現直後は薄く出す）
+        if (!isBoosting && fadeInAlpha > 0.35) {
           ctx.shadowColor = isNight ? 'rgba(210,228,255,0.55)' : 'rgba(20,30,45,0.48)';
           ctx.shadowBlur = 6;
           ctx.beginPath();
@@ -1301,41 +1315,68 @@ export function renderHomePage(): string {
       contrailTargets = [];
 
       if (!spot || !spot.releaseCount) return;
-      const dirs = Array.isArray(spot.recentDirections) ? spot.recentDirections.slice(-3) : [];
-      const planes = Array.isArray(spot.recentPlanes) ? spot.recentPlanes.slice(-3) : [];
-      const trailCount = Math.min(3, Math.max(spot.releaseCount, dirs.length));
+      const maxVisible = 4;
+      const dirs = Array.isArray(spot.recentDirections) ? spot.recentDirections.slice(-maxVisible) : [];
+      const planes = Array.isArray(spot.recentPlanes) ? spot.recentPlanes.slice(-maxVisible) : [];
+      const trailCount = Math.min(maxVisible, Math.max(spot.releaseCount, dirs.length));
       const baseSeed = hashString(spot.id);
+      const localArc = localLaunchedTrailBySpot.get(spot.id) || null;
 
       for (let i = 0; i < trailCount; i++) {
-        const seed = (baseSeed + i * 7919) % 10000;
+        const planeOffset = i - (trailCount - planes.length);
+        const plane = planeOffset >= 0 && planeOffset < planes.length ? planes[planeOffset] : null;
+        const stableKey = plane && plane.id ? plane.id : (spot.id + '-slot-' + i);
+        const seed = plane && plane.id ? hashString(plane.id) : (baseSeed + i * 7919) % 10000;
         const r1 = (seed % 100) / 100;
         const r2 = ((seed * 3) % 100) / 100;
         const r3 = ((seed * 7) % 100) / 100;
 
-        const hasDir = i < dirs.length && typeof dirs[i] === 'number';
+        const isLocalMatch =
+          localArc &&
+          ((plane && localArc.planeId && plane.id === localArc.planeId) ||
+            (!plane && i === trailCount - 1) ||
+            (i === trailCount - 1 && !localArc.planeId));
+
         let sx, sy, ex, ey, cx1, cy1;
-        if (hasDir) {
+        if (isLocalMatch) {
+          sx = localArc.sx * W;
+          sy = localArc.sy * H;
+          cx1 = localArc.cx1 * W;
+          cy1 = localArc.cy1 * H;
+          ex = localArc.ex * W;
+          ey = localArc.ey * H;
+        } else if (i < dirs.length && typeof dirs[i] === 'number') {
           const dir = Math.max(-1, Math.min(1, dirs[i]));
-          sx = W * (0.46 + (r1 - 0.5) * 0.14 + (i - 1) * 0.04);
-          sy = H * (0.46 + (r2 - 0.5) * 0.12);
-          const spanX = dir * W * (0.24 + r3 * 0.1) + (Math.abs(dir) < 0.08 ? (r1 - 0.5) * W * 0.08 : 0);
-          ex = Math.max(W * 0.08, Math.min(W * 0.92, sx + spanX));
-          ey = Math.max(H * 0.08, sy - H * (0.2 + r1 * 0.1));
-          cx1 = (sx + ex) / 2 - dir * W * 0.02;
-          cy1 = (sy + ey) / 2 - H * (0.04 + r2 * 0.05);
+          sx = W * (0.5 + (r1 - 0.5) * 0.1);
+          sy = H * (0.48 + (r2 - 0.5) * 0.1);
+          const marginX = W * 0.14;
+          const rawEx = W * 0.5 + dir * W * (0.32 + r3 * 0.08) + (Math.abs(dir) < 0.08 ? (r1 - 0.5) * W * 0.08 : 0);
+          ex = Math.max(marginX, Math.min(W - marginX, rawEx));
+          ey = Math.max(H * 0.09, Math.min(H * 0.24, sy - H * (0.24 + r1 * 0.1)));
+          cx1 = (sx + ex) / 2 + dir * W * 0.04;
+          cy1 = (sy + ey) / 2 - H * (0.04 + r2 * 0.04);
         } else {
-          sx = W * (0.14 + r1 * 0.6);
-          sy = H * (0.3 + r2 * 0.34);
-          ex = Math.min(W * 0.92, sx + W * (0.14 + r3 * 0.18));
-          ey = Math.max(H * 0.08, sy - H * (0.14 + r1 * 0.16));
-          cx1 = (sx + ex) / 2 - W * 0.03;
-          cy1 = (sy + ey) / 2 - H * (0.04 + r2 * 0.05);
+          sx = W * (0.18 + r1 * 0.54);
+          sy = H * (0.32 + r2 * 0.28);
+          ex = Math.min(W * 0.88, sx + W * (0.14 + r3 * 0.16));
+          ey = Math.max(H * 0.09, sy - H * (0.14 + r1 * 0.14));
+          cx1 = (sx + ex) / 2 - W * 0.02;
+          cy1 = (sy + ey) / 2 - H * (0.04 + r2 * 0.04);
         }
 
         if (boostedTrailIndices.has(i)) continue;
-        const planeOffset = i - (trailCount - planes.length);
-        const plane = planeOffset >= 0 && planeOffset < planes.length ? planes[planeOffset] : null;
-        contrailTargets.push({ idx: i, sx, sy, ex, ey, cx1, cy1, planeId: plane ? plane.id : null });
+        const resolvedKey = isLocalMatch ? localArc.key : stableKey;
+        contrailTargets.push({
+          idx: i,
+          key: resolvedKey,
+          sx,
+          sy,
+          ex,
+          ey,
+          cx1,
+          cy1,
+          planeId: plane ? plane.id : (isLocalMatch ? localArc.planeId : null),
+        });
       }
 
       if (!contrailTargets.length) return;
@@ -1403,6 +1444,7 @@ export function renderHomePage(): string {
     function renderStage() {
       boostedTrailIndices = new Set();
       boostingTrails = new Map();
+      fadingInTrails = new Map();
       resetToIdle();
       const spot = getCurrentSpot();
       const stageImg = document.getElementById('stageImg');
@@ -1550,7 +1592,7 @@ export function renderHomePage(): string {
 
     function lerp(a, b, t) { return a + (b - a) * t; }
 
-    function notifyServerRelease(spot, direction) {
+    function notifyServerRelease(spot, direction, session) {
       setLastReleasedSpotId(spot.id);
       fetch('/api/spots/' + encodeURIComponent(spot.id) + '/release', {
         method: 'POST',
@@ -1570,14 +1612,22 @@ export function renderHomePage(): string {
               spot.recentPlanes = [
                 ...spot.recentPlanes,
                 { id: data.planeId, spotId: spot.id, direction, windCount: 0 },
-              ].slice(-3);
+              ].slice(-4);
+              if (session) session.launchedPlaneId = data.planeId;
+              const localArc = localLaunchedTrailBySpot.get(spot.id);
+              if (localArc && !localArc.planeId) {
+                localArc.planeId = data.planeId;
+              }
               updateMyRecordButton();
             }
             const isMine = getMySpotIds().includes(spot.id);
             document.getElementById('placeSub').textContent = isMine
               ? 'あなたの空から、' + spot.releaseCount + '機の紙飛行機が飛び立ちました'
               : '誰かの飛行機雲の名残が残っています';
-            drawContrailRemnants(spot);
+            // 飛行中は急に出現させず、飛び終えた後に薄く浮かび上がらせる
+            if (stageState !== 'finishing') {
+              drawContrailRemnants(spot);
+            }
           }
         })
         .catch(() => {});
@@ -1833,7 +1883,8 @@ export function renderHomePage(): string {
       playWindSound();
       if (navigator.vibrate) navigator.vibrate(18);
       const direction = Math.max(-1, Math.min(1, Math.round((-s.pullX / 100) * 100) / 100));
-      notifyServerRelease(s.spot, direction);
+      localLaunchedTrailBySpot.delete(s.spot.id);
+      notifyServerRelease(s.spot, direction, s);
     }
 
     function drawSleekPlane(ctx, px, py, angle, scale, alpha, blendToSky, avg, palette, paper) {
@@ -2042,6 +2093,26 @@ export function renderHomePage(): string {
 
         if (rawT >= 1) {
           ctx.clearRect(0, 0, W, H);
+          const midPt = evalCurve(0.42);
+          const ctrlPt = evalCurve(0.7);
+          const endPt = evalCurve(0.96);
+          const localKey = 'local-' + s.spot.id + '-' + Date.now();
+          localLaunchedTrailBySpot.set(s.spot.id, {
+            key: localKey,
+            planeId: s.launchedPlaneId || null,
+            sx: midPt.x / W,
+            sy: midPt.y / H,
+            cx1: ctrlPt.x / W,
+            cy1: ctrlPt.y / H,
+            ex: endPt.x / W,
+            ey: endPt.y / H,
+          });
+          fadingInTrails.set(localKey, {
+            startedAt: performance.now(),
+            durationMs: prefersReduced ? 400 : 1800,
+          });
+          drawContrailRemnants(s.spot);
+
           stageState = 'after';
           document.getElementById('afterMessage').classList.add('visible');
           afterTimer = setTimeout(() => {
