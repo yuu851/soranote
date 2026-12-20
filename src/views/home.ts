@@ -225,12 +225,11 @@ export function renderHomePage(): string {
     /* 空のステージ（ショート動画風の縦長 9:16 フレーム・PCでも入力欄まで1画面に収める） */
     .canvas-stage {
       position: relative;
-      width: 100%;
-      max-width: 400px;
+      width: auto;
+      max-width: min(400px, 100%);
+      height: clamp(300px, 52vh, 500px);
       margin: 0 auto;
       aspect-ratio: 9 / 16;
-      min-height: 280px;
-      max-height: clamp(300px, 52vh, 500px);
       background: #f5f5f5;
       overflow: hidden;
       user-select: none;
@@ -238,7 +237,8 @@ export function renderHomePage(): string {
     }
     @media (min-width: 601px) {
       body.stage-active .canvas-stage {
-        max-height: clamp(360px, 72vh, 660px);
+        height: clamp(360px, 72vh, 660px);
+        max-width: min(440px, 100%);
       }
     }
     .canvas-stage.interactive {
@@ -567,10 +567,12 @@ export function renderHomePage(): string {
       header { padding: 14px 16px 10px; }
       main { padding: 12px 16px 40px; }
       .canvas-stage {
+        width: auto;
         max-width: 100%;
-        aspect-ratio: 9 / 16;
+        height: min(58dvh, 540px);
         min-height: 280px;
-        max-height: 58dvh;
+        aspect-ratio: 9 / 16;
+        margin: 0 auto;
       }
       .release-row { flex-direction: column; align-items: stretch; }
       .release-box { padding: 12px 14px; }
@@ -1274,18 +1276,6 @@ export function renderHomePage(): string {
       stageImg.classList.remove('loaded');
       stageImg.onload = () => {
         stageImg.classList.add('loaded');
-        try {
-          const avg = samplePhotoColor(stageImg);
-          // 白背景上で読みやすいよう、写真の色を暗めに落ち着かせて差し色に使う
-          const r = Math.round(avg.r * 0.48);
-          const g = Math.round(avg.g * 0.48);
-          const b = Math.round(avg.b * 0.48);
-          const rh = Math.max(0, r - 18);
-          const gh = Math.max(0, g - 18);
-          const bh = Math.max(0, b - 18);
-          document.documentElement.style.setProperty('--accent', 'rgb(' + r + ',' + g + ',' + b + ')');
-          document.documentElement.style.setProperty('--accent-hover', 'rgb(' + rh + ',' + gh + ',' + bh + ')');
-        } catch {}
       };
       stageImg.src = spot.imageUrl;
       kindPill.textContent = SKY_LABELS[spot.kind] || '空';
