@@ -46,6 +46,9 @@ export function renderHomePage(): string {
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Sora Note</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@400&display=swap" />
   <style>
     :root {
       --text: #171717;
@@ -153,9 +156,9 @@ export function renderHomePage(): string {
     }
     .brand h1 {
       margin: 0;
-      font-family: "Hiragino Mincho ProN", "Yu Mincho", "YuMincho", "Noto Serif JP", "Times New Roman", serif;
+      font-family: "Shippori Mincho", "Hiragino Mincho ProN", "Yu Mincho", "YuMincho", "Noto Serif JP", serif;
       font-size: 1.06rem;
-      font-weight: 500;
+      font-weight: 400;
       letter-spacing: 0.12em;
       color: #ffffff;
     }
@@ -511,13 +514,13 @@ export function renderHomePage(): string {
     }
     .after-message.visible { opacity: 1; visibility: visible; }
     .after-main {
-      font-family: "Hiragino Mincho ProN", "Yu Mincho", "YuMincho", "Noto Serif JP", "Times New Roman", serif;
+      font-family: "Shippori Mincho", "Hiragino Mincho ProN", "Yu Mincho", "YuMincho", "Noto Serif JP", serif;
       font-size: 1.16rem;
       font-weight: 400;
       letter-spacing: 0.12em;
     }
     .after-breath {
-      font-family: "Hiragino Mincho ProN", "Yu Mincho", "YuMincho", "Noto Serif JP", "Times New Roman", serif;
+      font-family: "Shippori Mincho", "Hiragino Mincho ProN", "Yu Mincho", "YuMincho", "Noto Serif JP", serif;
       font-size: 0.9rem;
       font-weight: 400;
       opacity: 0.94;
@@ -1709,9 +1712,9 @@ export function renderHomePage(): string {
       const pw = Math.round(Math.min(200, Math.max(164, W * 0.46)));
       const pad = 14;
       const charLen = Array.from(text).length;
-      const fontSize = charLen > 50 ? 12.2 : 12.8;
-      const lineH = 21;
-      const font = '400 ' + fontSize + 'px "Hiragino Mincho ProN", "Yu Mincho", "YuMincho", "Noto Serif JP", "Times New Roman", serif';
+      const fontSize = charLen > 50 ? 13 : 13.5;
+      const lineH = 22;
+      const font = '400 ' + fontSize + 'px "Shippori Mincho", "Hiragino Mincho ProN", "Yu Mincho", "YuMincho", "Noto Serif JP", serif';
       const measure = document.createElement('canvas').getContext('2d');
       measure.font = font;
       const lines = wrapText(measure, text, pw - pad * 2, 7);
@@ -1720,7 +1723,7 @@ export function renderHomePage(): string {
       const paperRgb = tintRgb([248, 246, 241], avg, 0.18);
       const backRgb = tintRgb([232, 230, 224], avg, 0.2);
       const flapRgb = tintRgb([218, 215, 208], avg, 0.22);
-      const inkRgb = tintRgb([92, 95, 102], avg, 0.26);
+      const inkRgb = tintRgb([68, 72, 80], avg, 0.18);
 
       const pc = document.createElement('canvas');
       pc.width = Math.round(pw * dpr);
@@ -1732,7 +1735,7 @@ export function renderHomePage(): string {
       p.strokeStyle = 'rgba(0, 0, 0, 0.04)';
       p.lineWidth = 1;
       p.strokeRect(0.5, 0.5, pw - 1, ph - 1);
-      p.fillStyle = 'rgba(' + inkRgb[0] + ',' + inkRgb[1] + ',' + inkRgb[2] + ',0.82)';
+      p.fillStyle = 'rgba(' + inkRgb[0] + ',' + inkRgb[1] + ',' + inkRgb[2] + ',0.88)';
       p.font = font;
       p.textBaseline = 'top';
       const top = (ph - lines.length * lineH) / 2 + 2;
@@ -1915,6 +1918,20 @@ export function renderHomePage(): string {
         launchY: H * 0.7,
         planeTrail: [],
       };
+      const sessionRef = activeSession;
+      if (document.fonts && document.fonts.load) {
+        const fontSpec = '400 14px "Shippori Mincho"';
+        Promise.race([
+          document.fonts.load(fontSpec, text),
+          new Promise((resolve) => setTimeout(resolve, 350)),
+        ])
+          .then(() => {
+            if (activeSession === sessionRef && sessionRef.phase === 'pull' && document.fonts.check(fontSpec, text)) {
+              sessionRef.paper = buildPaperSheet(text, W, avg);
+            }
+          })
+          .catch(() => {});
+      }
       requestAnimationFrame(renderPlaneFrame);
     }
 
