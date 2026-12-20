@@ -264,36 +264,63 @@ export function renderHomePage(): string {
     }
     .more-menu-item:hover { background: #f5f5f5; color: var(--danger); }
 
-    /* 初回のみの短い案内 */
-    .intro-banner {
-      position: fixed;
-      top: 72px;
-      left: 50%;
-      transform: translateX(-50%);
-      width: min(92vw, 480px);
-      display: none;
-      justify-content: space-between;
-      align-items: center;
-      gap: 12px;
-      padding: 9px 14px;
-      background: rgba(12, 16, 22, 0.54);
-      backdrop-filter: blur(12px);
-      -webkit-backdrop-filter: blur(12px);
-      border: 1px solid rgba(255, 255, 255, 0.18);
-      border-radius: 8px;
-      font-size: 0.78rem;
-      color: rgba(255, 255, 255, 0.92);
-      line-height: 1.5;
-      z-index: 22;
+    /* 初回ガイドモーダル */
+    .guide-modal { max-width: 440px; }
+    .guide-lead {
+      margin: 0 0 16px;
+      font-size: 0.86rem;
+      color: var(--muted);
+      line-height: 1.6;
     }
-    .intro-banner.visible { display: flex; }
-    .intro-close {
-      background: transparent;
-      border: none;
-      color: rgba(255, 255, 255, 0.75);
-      font-size: 1.05rem;
-      cursor: pointer;
-      padding: 2px 4px;
+    .guide-steps {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      margin: 0 0 16px;
+      padding: 0;
+      list-style: none;
+    }
+    .guide-step {
+      display: flex;
+      gap: 12px;
+      align-items: flex-start;
+    }
+    .guide-num {
+      flex-shrink: 0;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      border: 1px solid #d4d4d4;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.72rem;
+      color: var(--text);
+      margin-top: 2px;
+    }
+    .guide-step-body {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      font-size: 0.84rem;
+      line-height: 1.55;
+      color: var(--text);
+    }
+    .guide-step-title { font-weight: 600; }
+    .guide-step-desc { font-size: 0.8rem; color: var(--muted); }
+    .guide-note {
+      margin: 0 0 18px;
+      padding: 10px 12px;
+      border-radius: 6px;
+      background: #f6f6f6;
+      font-size: 0.76rem;
+      line-height: 1.55;
+      color: #555;
+    }
+    .guide-title-serif {
+      font-family: "Shippori Mincho", "Hiragino Mincho ProN", "Yu Mincho", "YuMincho", "Noto Serif JP", serif;
+      font-weight: 400;
+      letter-spacing: 0.08em;
     }
 
     /* 操作中の左上（戻る × ＋ 空の種類テキスト） */
@@ -340,7 +367,6 @@ export function renderHomePage(): string {
       z-index: 20;
     }
     body.stage-active .top-bar,
-    body.stage-active .intro-banner,
     body.stage-active .bottom-dock {
       display: none;
     }
@@ -804,7 +830,6 @@ export function renderHomePage(): string {
       .release-row { flex-direction: column; align-items: stretch; }
       .dock-toolbar { gap: 6px; }
       .filter-group { gap: 10px; }
-      .intro-banner { top: 68px; }
     }
 
     @media (prefers-reduced-motion: reduce) {
@@ -839,16 +864,12 @@ export function renderHomePage(): string {
       <div class="menu-wrap">
         <button type="button" class="more-btn" id="stageMoreBtn" aria-label="その他">⋯</button>
         <div class="more-menu" id="stageMoreMenu">
+          <button type="button" class="more-menu-item" id="openGuideFromMenuBtn">使い方を見る</button>
           <button type="button" class="more-menu-item" id="openReportFromMenuBtn">この写真を報告する</button>
         </div>
       </div>
     </div>
   </header>
-
-  <div class="intro-banner" id="introBanner">
-    <span>誰かが撮った空に、言葉を紙飛行機にして飛ばす場所です。書いた言葉は保存されません。</span>
-    <button type="button" class="intro-close" id="closeIntroBtn" aria-label="閉じる">×</button>
-  </div>
 
   <!-- 操作中の左上 -->
   <div class="active-top">
@@ -1003,6 +1024,42 @@ export function renderHomePage(): string {
     </div>
   </div>
 
+  <!-- 初回ガイドモーダル -->
+  <div class="modal-backdrop" id="guideModal">
+    <div class="modal guide-modal">
+      <div class="modal-header">
+        <h2 class="guide-title-serif">Sora Note の使い方</h2>
+        <button class="close-btn" id="closeGuideBtn" aria-label="閉じる">×</button>
+      </div>
+      <p class="guide-lead">誰かが撮った空に、いま手放したい言葉を紙飛行機にして飛ばす場所です。</p>
+      <ol class="guide-steps">
+        <li class="guide-step">
+          <span class="guide-num">1</span>
+          <div class="guide-step-body">
+            <span class="guide-step-title">言葉を書く</span>
+            <span class="guide-step-desc">下の欄に少しだけ書いて「手放す」を押すと、空の色になじむ紙に映ります。</span>
+          </div>
+        </li>
+        <li class="guide-step">
+          <span class="guide-num">2</span>
+          <div class="guide-step-body">
+            <span class="guide-step-title">折って飛ばす</span>
+            <span class="guide-step-desc">紙をゆっくり下へ引っ張ると紙飛行機に折れます。離すと空へ飛んで消え、飛行機雲が薄く残ります。</span>
+          </div>
+        </li>
+        <li class="guide-step">
+          <span class="guide-num">3</span>
+          <div class="guide-step-body">
+            <span class="guide-step-title">そっと追い風を送る</span>
+            <span class="guide-step-desc">空に残った飛行機雲の丸をタップするか「風を送る」を押すと、誰かの1機に応援の回数だけが届きます。届いた回数は「自分の記録」から見られます。</span>
+          </div>
+        </li>
+      </ol>
+      <div class="guide-note">※書いた言葉やGPS等の位置情報は、サーバーには一切送信・保存されません。</div>
+      <button type="button" class="primary-btn" id="startGuideBtn" style="width: 100%; padding: 11px;">はじめる</button>
+    </div>
+  </div>
+
   <!-- 報告モーダル -->
   <div class="modal-backdrop" id="reportModal">
     <div class="modal">
@@ -1035,7 +1092,7 @@ export function renderHomePage(): string {
       return spot.area;
     }
 
-    const KEY_INTRO_SEEN = 'sora_note_intro_seen';
+    const KEY_INTRO_SEEN = 'sora_note_guide_seen_v1';
     const KEY_MY_SPOTS = 'sora_note_my_spot_ids';
     const KEY_MY_PLANES = 'sora_note_my_plane_ids';
     const KEY_SEEN_SPOT_WINDS = 'sora_note_seen_spot_winds';
@@ -2389,12 +2446,21 @@ export function renderHomePage(): string {
       });
     }
 
-    if (!localStorage.getItem(KEY_INTRO_SEEN)) {
-      document.getElementById('introBanner').classList.add('visible');
+    function openGuideModal() {
+      document.getElementById('guideModal').classList.add('open');
     }
-    document.getElementById('closeIntroBtn').addEventListener('click', () => {
-      localStorage.setItem(KEY_INTRO_SEEN, '1');
-      document.getElementById('introBanner').classList.remove('visible');
+    function closeGuideModal() {
+      try { localStorage.setItem(KEY_INTRO_SEEN, '1'); } catch {}
+      document.getElementById('guideModal').classList.remove('open');
+    }
+    if (!localStorage.getItem(KEY_INTRO_SEEN)) {
+      openGuideModal();
+    }
+    document.getElementById('closeGuideBtn').addEventListener('click', closeGuideModal);
+    document.getElementById('startGuideBtn').addEventListener('click', closeGuideModal);
+    document.getElementById('openGuideFromMenuBtn').addEventListener('click', () => {
+      document.getElementById('stageMoreMenu').classList.remove('open');
+      openGuideModal();
     });
 
     const soundBtn = document.getElementById('soundToggleBtn');
@@ -2948,10 +3014,17 @@ export function renderHomePage(): string {
       }
     });
 
+    document.getElementById('guideModal').addEventListener('click', (e) => {
+      if (e.target.id === 'guideModal') closeGuideModal();
+    });
+
     document.addEventListener('keydown', (e) => {
       if (e.key !== 'Escape') return;
       moreMenu.classList.remove('open');
       closeUploadModal();
+      if (document.getElementById('guideModal').classList.contains('open')) {
+        closeGuideModal();
+      }
       document.getElementById('stripModal').classList.remove('open');
       document.getElementById('mySpotsModal').classList.remove('open');
       document.getElementById('reportModal').classList.remove('open');
