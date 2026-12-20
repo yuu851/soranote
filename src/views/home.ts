@@ -153,9 +153,10 @@ export function renderHomePage(): string {
     }
     .brand h1 {
       margin: 0;
-      font-size: 1.02rem;
-      font-weight: 600;
-      letter-spacing: 0.08em;
+      font-family: "Hiragino Mincho ProN", "Yu Mincho", "YuMincho", "Noto Serif JP", "Times New Roman", serif;
+      font-size: 1.06rem;
+      font-weight: 500;
+      letter-spacing: 0.12em;
       color: #ffffff;
     }
     .brand-sub {
@@ -357,11 +358,11 @@ export function renderHomePage(): string {
       border: none;
       border-bottom: 1.5px solid transparent;
       background: transparent;
-      color: rgba(255, 255, 255, 0.72);
+      color: rgba(255, 255, 255, 0.88);
       padding: 3px 1px;
-      font-size: 0.78rem;
+      font-size: 0.8rem;
       cursor: pointer;
-      text-shadow: 0 1px 6px rgba(0, 0, 0, 0.65);
+      text-shadow: 0 1px 8px rgba(0, 0, 0, 0.8);
     }
     .chip:hover { color: #ffffff; }
     .chip.active {
@@ -509,8 +510,19 @@ export function renderHomePage(): string {
       z-index: 24;
     }
     .after-message.visible { opacity: 1; visibility: visible; }
-    .after-main { font-size: 1.12rem; font-weight: 500; letter-spacing: 0.08em; }
-    .after-breath { font-size: 0.88rem; opacity: 0.94; letter-spacing: 0.06em; }
+    .after-main {
+      font-family: "Hiragino Mincho ProN", "Yu Mincho", "YuMincho", "Noto Serif JP", "Times New Roman", serif;
+      font-size: 1.16rem;
+      font-weight: 400;
+      letter-spacing: 0.12em;
+    }
+    .after-breath {
+      font-family: "Hiragino Mincho ProN", "Yu Mincho", "YuMincho", "Noto Serif JP", "Times New Roman", serif;
+      font-size: 0.9rem;
+      font-weight: 400;
+      opacity: 0.94;
+      letter-spacing: 0.1em;
+    }
     .after-panel {
       display: none;
       margin-top: 14px;
@@ -712,12 +724,13 @@ export function renderHomePage(): string {
       left: 0;
       right: 0;
       bottom: 0;
-      padding: 16px 6px 5px;
-      background: linear-gradient(180deg, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, 0.65) 100%);
+      padding: 18px 6px 6px;
+      background: linear-gradient(180deg, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, 0.78) 100%);
       color: #fff;
-      font-size: 0.66rem;
+      font-size: 0.72rem;
       line-height: 1.3;
       text-align: left;
+      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
     }
     .spot-thumb-badge span {
       display: block;
