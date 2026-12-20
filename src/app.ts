@@ -3,9 +3,11 @@ import { toFuzzyTimeJst } from './privacy.js';
 import { classifySkyKind, isPhotoTooDark } from './skyAlgorithm.js';
 import {
   createSpot,
+  getPlanesSummary,
   incrementReleaseCount,
   incrementWindCount,
   isSupabaseEnabled,
+  listRecentPlanesBySpotIds,
   listVisibleSpots,
   reportSpot,
   type SupabaseEnv,
@@ -18,6 +20,7 @@ import {
   SKY_KINDS,
   TAKEN_BUCKETS,
   type Area,
+  type PublicPlane,
   type PublicSkySpot,
   type SceneTag,
   type SkyKind,
@@ -46,7 +49,7 @@ function getStoreEnv(bindings?: WorkerBindings): SupabaseEnv {
   };
 }
 
-function toPublicSpot(spot: SkySpot): PublicSkySpot {
+function toPublicSpot(spot: SkySpot, recentPlanes?: PublicPlane[]): PublicSkySpot {
   return {
     id: spot.id,
     kind: spot.kind,
@@ -57,6 +60,7 @@ function toPublicSpot(spot: SkySpot): PublicSkySpot {
     fuzzyTime: spot.takenBucket || toFuzzyTimeJst(spot.createdAt),
     releaseCount: spot.releaseCount,
     recentDirections: spot.recentDirections,
+    recentPlanes: recentPlanes || [],
     windCount: spot.windCount,
   };
 }
@@ -79,11 +83,37 @@ export function createApp(): Hono<{ Bindings: WorkerBindings }> {
 
   app.get('/api/spots', async (c) => {
     try {
-      const list = await listVisibleSpots(getStoreEnv(c.env));
-      return c.json({ spots: list.map(toPublicSpot) });
+      const env = getStoreEnv(c.env);
+      const list = await listVisibleSpots(env);
+      const recentPlanesMap = await listRecentPlanesBySpotIds(
+        list.map((s) => s.id),
+        env
+      );
+      return c.json({
+        spots: list.map((s) => toPublicSpot(s, recentPlanesMap.get(s.id))),
+      });
     } catch (err) {
       console.error(err);
       return c.json({ error: 'データの取得に失敗しました。' }, 500);
+    }
+  });
+
+  // 自分が飛ばした紙飛行機（匿名IDのみ）が受け取った追い風回数を取得する
+  app.get('/api/planes/summary', async (c) => {
+    try {
+      const idsParam = c.req.query('ids') || '';
+      const ids = idsParam
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean);
+      if (ids.length === 0) {
+        return c.json({ planes: [] });
+      }
+      const planes = await getPlanesSummary(ids, getStoreEnv(c.env));
+      return c.json({ planes });
+    } catch (err) {
+      console.error(err);
+      return c.json({ error: '記録の取得に失敗しました。' }, 500);
     }
   });
 
@@ -185,18 +215,19 @@ export function createApp(): Hono<{ Bindings: WorkerBindings }> {
       const body = await c.req.json().catch(() => null);
       const rawDirection =
         body && typeof body === 'object' ? (body as { direction?: unknown }).direction : undefined;
-      const updated = await incrementReleaseCount(
+      const result = await incrementReleaseCount(
         c.req.param('id'),
         rawDirection,
         getStoreEnv(c.env)
       );
-      if (!updated) {
+      if (!result) {
         return c.json({ error: '対象の空が見つかりません。' }, 404);
       }
       return c.json({
         ok: true,
-        releaseCount: updated.releaseCount,
-        recentDirections: updated.recentDirections,
+        releaseCount: result.spot.releaseCount,
+        recentDirections: result.spot.recentDirections,
+        planeId: result.planeId,
       });
     } catch (err) {
       console.error(err);
@@ -204,14 +235,25 @@ export function createApp(): Hono<{ Bindings: WorkerBindings }> {
     }
   });
 
-  // 誰かが飛ばした名残の空に、そっと追い風を送る（ボディ空・回数のみ加算）
+  // 誰かが飛ばした名残の空（または特定の紙飛行機）に、そっと追い風を送る（言葉は一切受け取らない）
   app.post('/api/spots/:id/wind', async (c) => {
     try {
-      const updated = await incrementWindCount(c.req.param('id'), getStoreEnv(c.env));
-      if (!updated) {
+      const body = await c.req.json().catch(() => null);
+      const rawPlaneId =
+        body && typeof body === 'object' ? (body as { planeId?: unknown }).planeId : undefined;
+      const result = await incrementWindCount(
+        c.req.param('id'),
+        rawPlaneId,
+        getStoreEnv(c.env)
+      );
+      if (!result) {
         return c.json({ error: '対象の空が見つかりません。' }, 404);
       }
-      return c.json({ ok: true, windCount: updated.windCount });
+      return c.json({
+        ok: true,
+        windCount: result.spot.windCount,
+        planeWindCount: result.planeWindCount,
+      });
     } catch (err) {
       console.error(err);
       return c.json({ error: '更新に失敗しました。' }, 500);

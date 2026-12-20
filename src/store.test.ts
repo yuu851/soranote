@@ -9,9 +9,11 @@ delete process.env.SUPABASE_SERVICE_ROLE_KEY;
 const {
   AUTO_HIDE_REPORT_THRESHOLD,
   createSpot,
+  getPlanesSummary,
   incrementReleaseCount,
   incrementWindCount,
   isSupabaseEnabled,
+  listRecentPlanesBySpotIds,
   listVisibleSpots,
   reportSpot,
 } = await import('./store.js');
@@ -55,8 +57,9 @@ describe('store (memory fallback mode)', () => {
 
     const updated = await incrementReleaseCount(created.id, 0.42);
     assert.ok(updated);
-    assert.equal(updated.releaseCount, 1);
-    assert.deepEqual(updated.recentDirections, [0.42]);
+    assert.equal(updated.spot.releaseCount, 1);
+    assert.deepEqual(updated.spot.recentDirections, [0.42]);
+    assert.ok(updated.planeId.startsWith('plane-'));
 
     // クランプと直近4件制限の確認
     await incrementReleaseCount(created.id, -2.5);
@@ -64,14 +67,20 @@ describe('store (memory fallback mode)', () => {
     await incrementReleaseCount(created.id, 0.75);
     const fifth = await incrementReleaseCount(created.id, 1.9);
     assert.ok(fifth);
-    assert.equal(fifth.releaseCount, 5);
-    assert.deepEqual(fifth.recentDirections, [-1, 0, 0.75, 1]);
+    assert.equal(fifth.spot.releaseCount, 5);
+    assert.deepEqual(fifth.spot.recentDirections, [-1, 0, 0.75, 1]);
+
+    // listRecentPlanesBySpotIds returns up to 3 latest planes
+    const recentMap = await listRecentPlanesBySpotIds([created.id]);
+    const recent = recentMap.get(created.id) || [];
+    assert.equal(recent.length, 3);
+    assert.equal(recent[2].id, fifth.planeId);
 
     const missing = await incrementReleaseCount('non-existent-id', 0.2);
     assert.equal(missing, null);
   });
 
-  it('increments wind count anonymously without storing text', async () => {
+  it('increments wind count anonymously and per plane without storing text', async () => {
     const created = await createSpot({
       kind: 'sunset',
       imageUrl: 'data:image/jpeg;base64,test-wind',
@@ -80,9 +89,30 @@ describe('store (memory fallback mode)', () => {
     });
 
     assert.equal(created.windCount, 0);
-    const updated = await incrementWindCount(created.id);
+    const released = await incrementReleaseCount(created.id, 0.3);
+    assert.ok(released);
+
+    const updated = await incrementWindCount(created.id, released.planeId);
     assert.ok(updated);
-    assert.equal(updated.windCount, 1);
+    assert.equal(updated.spot.windCount, 1);
+    assert.equal(updated.planeWindCount, 1);
+
+    // 別の空IDと組み合わせた場合は飛行機側の回数は増えない
+    const otherSpot = await createSpot({
+      kind: 'blue',
+      imageUrl: 'data:image/jpeg;base64,test-wind-other',
+      area: '日本のどこか',
+      sceneTag: '',
+    });
+    const mismatched = await incrementWindCount(otherSpot.id, released.planeId);
+    assert.ok(mismatched);
+    assert.equal(mismatched.spot.windCount, 1);
+    assert.equal(mismatched.planeWindCount, undefined);
+
+    const summary = await getPlanesSummary([released.planeId, 'invalid!', 'non-existent-id']);
+    assert.equal(summary.length, 1);
+    assert.equal(summary[0].id, released.planeId);
+    assert.equal(summary[0].windCount, 1);
 
     const missing = await incrementWindCount('does-not-exist');
     assert.equal(missing, null);

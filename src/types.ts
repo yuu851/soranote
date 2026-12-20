@@ -106,6 +106,13 @@ export interface SkySpot {
   isHidden: boolean;
 }
 
+export interface PublicPlane {
+  id: string;
+  spotId: string;
+  direction: number;
+  windCount: number;
+}
+
 export interface PublicSkySpot {
   id: string;
   kind: SkyKind;
@@ -117,4 +124,5 @@ export interface PublicSkySpot {
   releaseCount: number;
   recentDirections: number[];
   windCount: number;
+  recentPlanes?: PublicPlane[];
 }

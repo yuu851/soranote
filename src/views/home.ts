@@ -726,8 +726,45 @@ export function renderHomePage(): string {
       text-overflow: ellipsis;
     }
 
-    /* 自分の空一覧 */
+    /* 自分の記録 */
     .my-spots-list { display: flex; flex-direction: column; gap: 10px; }
+    .record-section-title {
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--muted);
+      margin: 14px 0 8px;
+      letter-spacing: 0.02em;
+    }
+    .record-section-title:first-of-type { margin-top: 0; }
+    .record-summary-card {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      background: #fafafa;
+      font-size: 0.84rem;
+      line-height: 1.6;
+      color: var(--text);
+    }
+    .record-new-badge {
+      display: inline-block;
+      margin-left: 6px;
+      padding: 1px 6px;
+      border-radius: 999px;
+      background: #1f2328;
+      color: #fff;
+      font-size: 0.68rem;
+      font-weight: 600;
+      vertical-align: middle;
+    }
+    .record-dot {
+      display: inline-block;
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: #f5b971;
+      margin-left: 5px;
+      vertical-align: middle;
+    }
     .my-spot-row {
       display: flex;
       gap: 12px;
@@ -780,7 +817,7 @@ export function renderHomePage(): string {
       <p class="place-sub" id="placeSub"></p>
     </div>
     <div class="header-actions">
-      <button type="button" class="glass-btn hidden" id="openMySpotsBtn">自分の空</button>
+      <button type="button" class="glass-btn hidden" id="openMySpotsBtn">自分の記録<span class="record-dot hidden" id="myRecordDot"></span></button>
       <button type="button" class="glass-btn" id="soundToggleBtn" aria-pressed="false">音 OFF</button>
       <button type="button" class="glass-primary-btn" id="openUploadBtn">＋ 空を投稿する</button>
       <div class="menu-wrap">
@@ -929,17 +966,24 @@ export function renderHomePage(): string {
     </div>
   </div>
 
-  <!-- 自分が投稿した空モーダル -->
+  <!-- 自分の記録モーダル -->
   <div class="modal-backdrop" id="mySpotsModal">
     <div class="modal">
       <div class="modal-header">
-        <h2>自分が差し出した空</h2>
+        <h2>自分の記録</h2>
         <button class="close-btn" id="closeMySpotsBtn" aria-label="閉じる">×</button>
       </div>
       <div class="field-hint" style="margin-bottom: 14px;">
-        ※ 手放された件数は他の人には公開されず、投稿したご本人のブラウザだけに静かに届きます。
+        ※ この端末の匿名IDだけで回数のみ集計されます。書いた言葉は保存されません。
       </div>
-      <div class="my-spots-list" id="mySpotsList"></div>
+      <div id="myPlanesSection" class="hidden">
+        <div class="record-section-title">飛ばした紙飛行機</div>
+        <div class="record-summary-card" id="myPlanesSummary">読み込み中…</div>
+      </div>
+      <div id="mySpotsSection">
+        <div class="record-section-title">差し出した空</div>
+        <div class="my-spots-list" id="mySpotsList"></div>
+      </div>
     </div>
   </div>
 
@@ -977,8 +1021,12 @@ export function renderHomePage(): string {
 
     const KEY_INTRO_SEEN = 'sora_note_intro_seen';
     const KEY_MY_SPOTS = 'sora_note_my_spot_ids';
+    const KEY_MY_PLANES = 'sora_note_my_plane_ids';
+    const KEY_SEEN_SPOT_WINDS = 'sora_note_seen_spot_winds';
+    const KEY_SEEN_PLANE_WINDS = 'sora_note_seen_plane_winds';
     const KEY_LAST_RELEASED_SPOT = 'sora_note_last_spot_id';
     const KEY_REPORTED_SPOTS = 'sora_note_reported_spot_ids';
+    const MAX_MY_PLANES = 20;
 
     let allSpots = [];
     let filterKind = 'all';
@@ -1014,8 +1062,63 @@ export function renderHomePage(): string {
         localStorage.setItem(key, JSON.stringify(list));
       }
     }
+    function readJsonObject(key) {
+      try {
+        const parsed = JSON.parse(localStorage.getItem(key) || '{}');
+        return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
+      } catch {
+        return {};
+      }
+    }
+    function writeJsonObject(key, obj) {
+      try {
+        localStorage.setItem(key, JSON.stringify(obj));
+      } catch {}
+    }
     function getMySpotIds() { return readJsonArray(KEY_MY_SPOTS); }
     function addMySpotId(id) { addUniqueId(KEY_MY_SPOTS, id); }
+    function getMyPlaneIds() { return readJsonArray(KEY_MY_PLANES); }
+    function addMyPlaneId(id) {
+      if (!id) return;
+      const list = readJsonArray(KEY_MY_PLANES).filter((x) => x !== id);
+      list.push(id);
+      const trimmed = list.slice(-MAX_MY_PLANES);
+      try {
+        localStorage.setItem(KEY_MY_PLANES, JSON.stringify(trimmed));
+      } catch {}
+    }
+    let hasUnseenPlaneWind = false;
+    function updateMyRecordButton() {
+      const mySpotIds = getMySpotIds();
+      const myPlaneIds = getMyPlaneIds();
+      const hasAnySpot = mySpotIds.some((id) => allSpots.some((s) => s.id === id));
+      const hasAnyPlane = myPlaneIds.length > 0;
+      document.getElementById('openMySpotsBtn').classList.toggle('hidden', !(hasAnySpot || hasAnyPlane));
+
+      const seenSpots = readJsonObject(KEY_SEEN_SPOT_WINDS);
+      const hasUnseenSpotWind = allSpots.some(
+        (s) => mySpotIds.includes(s.id) && (s.windCount || 0) > (Number(seenSpots[s.id]) || 0)
+      );
+      const dot = document.getElementById('myRecordDot');
+      if (dot) dot.classList.toggle('hidden', !(hasUnseenSpotWind || hasUnseenPlaneWind));
+    }
+    async function refreshMyPlanesUnseenDot() {
+      const myPlaneIds = getMyPlaneIds();
+      if (!myPlaneIds.length) {
+        hasUnseenPlaneWind = false;
+        updateMyRecordButton();
+        return;
+      }
+      try {
+        const res = await fetch('/api/planes/summary?ids=' + encodeURIComponent(myPlaneIds.join(',')));
+        if (!res.ok) return;
+        const data = await res.json();
+        const planes = Array.isArray(data.planes) ? data.planes : [];
+        const seen = readJsonObject(KEY_SEEN_PLANE_WINDS);
+        hasUnseenPlaneWind = planes.some((p) => (p.windCount || 0) > (Number(seen[p.id]) || 0));
+        updateMyRecordButton();
+      } catch {}
+    }
     function getReportedSpotIds() { return readJsonArray(KEY_REPORTED_SPOTS); }
     function addReportedSpotId(id) { addUniqueId(KEY_REPORTED_SPOTS, id); }
     function getLastReleasedSpotId() { return localStorage.getItem(KEY_LAST_RELEASED_SPOT) || ''; }
@@ -1199,6 +1302,7 @@ export function renderHomePage(): string {
 
       if (!spot || !spot.releaseCount) return;
       const dirs = Array.isArray(spot.recentDirections) ? spot.recentDirections.slice(-3) : [];
+      const planes = Array.isArray(spot.recentPlanes) ? spot.recentPlanes.slice(-3) : [];
       const trailCount = Math.min(3, Math.max(spot.releaseCount, dirs.length));
       const baseSeed = hashString(spot.id);
 
@@ -1229,7 +1333,9 @@ export function renderHomePage(): string {
         }
 
         if (boostedTrailIndices.has(i)) continue;
-        contrailTargets.push({ idx: i, sx, sy, ex, ey, cx1, cy1 });
+        const planeOffset = i - (trailCount - planes.length);
+        const plane = planeOffset >= 0 && planeOffset < planes.length ? planes[planeOffset] : null;
+        contrailTargets.push({ idx: i, sx, sy, ex, ey, cx1, cy1, planeId: plane ? plane.id : null });
       }
 
       if (!contrailTargets.length) return;
@@ -1316,11 +1422,7 @@ export function renderHomePage(): string {
       sendWindBtn.classList.toggle('hidden', !(spot && spot.releaseCount > 0));
       sendWindBtn.disabled = false;
 
-      const myIds = getMySpotIds();
-      document.getElementById('openMySpotsBtn').classList.toggle(
-        'hidden',
-        !myIds.some((id) => allSpots.some((s) => s.id === id))
-      );
+      updateMyRecordButton();
 
       if (!spot) {
         stageImg.classList.remove('loaded');
@@ -1461,6 +1563,15 @@ export function renderHomePage(): string {
             spot.releaseCount = data.releaseCount;
             if (Array.isArray(data.recentDirections)) {
               spot.recentDirections = data.recentDirections;
+            }
+            if (typeof data.planeId === 'string' && data.planeId) {
+              addMyPlaneId(data.planeId);
+              if (!Array.isArray(spot.recentPlanes)) spot.recentPlanes = [];
+              spot.recentPlanes = [
+                ...spot.recentPlanes,
+                { id: data.planeId, spotId: spot.id, direction, windCount: 0 },
+              ].slice(-3);
+              updateMyRecordButton();
             }
             const isMine = getMySpotIds().includes(spot.id);
             document.getElementById('placeSub').textContent = isMine
@@ -2024,6 +2135,7 @@ export function renderHomePage(): string {
       allSpots = data.spots || [];
       if (pickRandom) currentIndex = pickRandomIndex(getFilteredSpots());
       renderStage();
+      refreshMyPlanesUnseenDot();
     }
 
     function encodeSourceToPhoto(source, srcW, srcH) {
@@ -2337,11 +2449,23 @@ export function renderHomePage(): string {
         ? 'その1機に、そっと追い風を送りました'
         : 'そっと追い風を送りました';
 
-      fetch('/api/spots/' + encodeURIComponent(spot.id) + '/wind', { method: 'POST' })
+      const windOpts = target && target.planeId
+        ? {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ planeId: target.planeId }),
+          }
+        : { method: 'POST' };
+      fetch('/api/spots/' + encodeURIComponent(spot.id) + '/wind', windOpts)
         .then((r) => r.json())
         .then((data) => {
           if (typeof data.windCount === 'number') {
             spot.windCount = data.windCount;
+            if (target && target.planeId && typeof data.planeWindCount === 'number' && Array.isArray(spot.recentPlanes)) {
+              const p = spot.recentPlanes.find((x) => x.id === target.planeId);
+              if (p) p.windCount = data.planeWindCount;
+            }
+            updateMyRecordButton();
             const isMine = getMySpotIds().includes(spot.id);
             document.getElementById('placeSub').textContent = isMine
               ? 'あなたの空から、' + spot.releaseCount + '機の紙飛行機が飛び立ちました・追い風 ' + spot.windCount + '回'
@@ -2444,16 +2568,71 @@ export function renderHomePage(): string {
       document.getElementById('reportModal').classList.add('open');
     });
 
-    function renderMySpotsModal() {
+    async function renderMySpotsModal() {
+      const planesSection = document.getElementById('myPlanesSection');
+      const planesSummary = document.getElementById('myPlanesSummary');
+      const spotsSection = document.getElementById('mySpotsSection');
       const listEl = document.getElementById('mySpotsList');
       listEl.innerHTML = '';
+
+      const myPlaneIds = getMyPlaneIds();
+      if (myPlaneIds.length > 0) {
+        planesSection.classList.remove('hidden');
+        planesSummary.textContent = '読み込み中…';
+        try {
+          const res = await fetch('/api/planes/summary?ids=' + encodeURIComponent(myPlaneIds.join(',')));
+          const data = res.ok ? await res.json() : { planes: [] };
+          const planes = Array.isArray(data.planes) ? data.planes : [];
+          const seenPlanes = readJsonObject(KEY_SEEN_PLANE_WINDS);
+          const totalWinds = planes.reduce((sum, p) => sum + (p.windCount || 0), 0);
+          let newWinds = 0;
+          const nextSeenPlanes = { ...seenPlanes };
+          planes.forEach((p) => {
+            const cur = p.windCount || 0;
+            const prev = Number(seenPlanes[p.id]) || 0;
+            if (cur > prev) newWinds += cur - prev;
+            nextSeenPlanes[p.id] = cur;
+          });
+          planesSummary.innerHTML = '';
+          const text = document.createElement('span');
+          text.textContent = totalWinds > 0
+            ? 'これまでに飛ばした紙飛行機（直近' + myPlaneIds.length + '機）に、合計 ' + totalWinds + ' 回の追い風が届きました。'
+            : 'これまでに飛ばした紙飛行機（直近' + myPlaneIds.length + '機）は、まだ追い風を待っています。';
+          planesSummary.appendChild(text);
+          if (newWinds > 0) {
+            const badge = document.createElement('span');
+            badge.className = 'record-new-badge';
+            badge.textContent = '新着 +' + newWinds;
+            planesSummary.appendChild(badge);
+          }
+          writeJsonObject(KEY_SEEN_PLANE_WINDS, nextSeenPlanes);
+          hasUnseenPlaneWind = false;
+        } catch {
+          planesSummary.textContent = '記録の読み込みに失敗しました。';
+        }
+      } else {
+        planesSection.classList.add('hidden');
+      }
+
       const myIds = getMySpotIds();
       const mine = allSpots.filter((s) => myIds.includes(s.id));
       if (!mine.length) {
-        listEl.textContent = 'まだこの端末から投稿した空がありません。';
+        spotsSection.classList.toggle('hidden', myPlaneIds.length > 0);
+        if (!myPlaneIds.length) {
+          listEl.textContent = 'まだこの端末から投稿した空や飛ばした紙飛行機がありません。';
+        }
+        updateMyRecordButton();
         return;
       }
+      spotsSection.classList.remove('hidden');
+      const seenSpots = readJsonObject(KEY_SEEN_SPOT_WINDS);
+      const nextSeenSpots = { ...seenSpots };
       mine.forEach((spot) => {
+        const curWind = spot.windCount || 0;
+        const prevWind = Number(seenSpots[spot.id]) || 0;
+        const diffWind = Math.max(0, curWind - prevWind);
+        nextSeenSpots[spot.id] = curWind;
+
         const row = document.createElement('div');
         row.className = 'my-spot-row';
         const img = document.createElement('img');
@@ -2468,11 +2647,17 @@ export function renderHomePage(): string {
         title.textContent = prefix + '（' + (SKY_LABELS[spot.kind] || '空') + '・' + spot.fuzzyTime + '）';
         const count = document.createElement('div');
         count.className = 'my-spot-count';
-        const windText = spot.windCount > 0 ? '・追い風 ' + spot.windCount + ' 回' : '';
+        const windText = curWind > 0 ? '・追い風 ' + curWind + ' 回' : '';
         count.textContent =
           spot.releaseCount > 0
             ? 'ここから ' + spot.releaseCount + ' 機の紙飛行機が飛び立ちました' + windText
             : 'まだ誰も手放していません';
+        if (diffWind > 0) {
+          const badge = document.createElement('span');
+          badge.className = 'record-new-badge';
+          badge.textContent = '新着 +' + diffWind;
+          count.appendChild(badge);
+        }
         info.appendChild(title);
         info.appendChild(count);
         row.appendChild(img);
@@ -2491,6 +2676,8 @@ export function renderHomePage(): string {
         });
         listEl.appendChild(row);
       });
+      writeJsonObject(KEY_SEEN_SPOT_WINDS, nextSeenSpots);
+      updateMyRecordButton();
     }
 
     document.getElementById('openMySpotsBtn').addEventListener('click', () => {

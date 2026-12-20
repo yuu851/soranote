@@ -1,11 +1,40 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
-import type { Area, SceneTag, SkyKind, SkySpot, TakenBucket } from './types.js';
+import type { Area, PublicPlane, SceneTag, SkyKind, SkySpot, TakenBucket } from './types.js';
 
 export const AUTO_HIDE_REPORT_THRESHOLD = 3;
 export const MAX_RECENT_DIRECTIONS = 4;
+export const MAX_RECENT_PLANES = 3;
+export const MAX_SUMMARY_PLANE_IDS = 20;
 const STORAGE_BUCKET = 'spot-images';
 const SPOT_SELECT_COLUMNS =
   'id, kind, image_url, area, country, scene_tag, taken_bucket, created_at, release_count, recent_directions, wind_count, report_count, is_hidden';
+const PLANES_SELECT_COLUMNS = 'id, spot_id, direction, wind_count, created_at';
+
+interface PlaneRow {
+  id: string;
+  spot_id: string;
+  direction: number;
+  wind_count: number | null;
+  created_at: string;
+}
+
+function rowToPlane(row: PlaneRow): PublicPlane {
+  return {
+    id: row.id,
+    spotId: row.spot_id,
+    direction: typeof row.direction === 'number' ? row.direction : 0,
+    windCount: typeof row.wind_count === 'number' ? row.wind_count : 0,
+  };
+}
+
+export function sanitizePlaneId(raw: unknown): string | null {
+  if (typeof raw !== 'string') return null;
+  const trimmed = raw.trim();
+  if (!/^[a-zA-Z0-9_-]{4,64}$/.test(trimmed)) return null;
+  return trimmed;
+}
+
+const memoryPlanes: Array<PublicPlane & { createdAt: string }> = [];
 
 interface SpotRow {
   id: string;
@@ -296,12 +325,102 @@ export async function createSpot(
   return rowToSpot(data as SpotRow);
 }
 
+export async function listRecentPlanesBySpotIds(
+  spotIds: string[],
+  env?: SupabaseEnv
+): Promise<Map<string, PublicPlane[]>> {
+  const result = new Map<string, PublicPlane[]>();
+  const uniqueIds = Array.from(new Set(spotIds.filter((id) => typeof id === 'string' && id.length > 0)));
+  if (uniqueIds.length === 0) return result;
+
+  const supabase = getSupabaseClient(env);
+  if (!supabase) {
+    const idSet = new Set(uniqueIds);
+    for (let i = memoryPlanes.length - 1; i >= 0; i--) {
+      const p = memoryPlanes[i];
+      if (!idSet.has(p.spotId)) continue;
+      const list = result.get(p.spotId) || [];
+      if (list.length < MAX_RECENT_PLANES) {
+        list.push({ id: p.id, spotId: p.spotId, direction: p.direction, windCount: p.windCount });
+        result.set(p.spotId, list);
+      }
+    }
+    for (const [spotId, list] of result.entries()) {
+      result.set(spotId, list.reverse());
+    }
+    return result;
+  }
+
+  const { data, error } = await supabase
+    .from('planes')
+    .select(PLANES_SELECT_COLUMNS)
+    .in('spot_id', uniqueIds)
+    .order('created_at', { ascending: false })
+    .limit(Math.min(500, uniqueIds.length * MAX_RECENT_PLANES * 2));
+
+  if (error) {
+    console.error('Failed to fetch recent planes:', error.message);
+    return result;
+  }
+
+  for (const row of (data as PlaneRow[]) || []) {
+    const list = result.get(row.spot_id) || [];
+    if (list.length < MAX_RECENT_PLANES) {
+      list.push(rowToPlane(row));
+      result.set(row.spot_id, list);
+    }
+  }
+  for (const [spotId, list] of result.entries()) {
+    result.set(spotId, list.reverse());
+  }
+  return result;
+}
+
+export async function getPlanesSummary(
+  rawIds: string[],
+  env?: SupabaseEnv
+): Promise<PublicPlane[]> {
+  const sanitized = Array.from(
+    new Set(
+      rawIds
+        .map((id) => sanitizePlaneId(id))
+        .filter((id): id is string => id !== null)
+    )
+  ).slice(0, MAX_SUMMARY_PLANE_IDS);
+
+  if (sanitized.length === 0) return [];
+
+  const supabase = getSupabaseClient(env);
+  if (!supabase) {
+    const idSet = new Set(sanitized);
+    return memoryPlanes
+      .filter((p) => idSet.has(p.id))
+      .map((p) => ({
+        id: p.id,
+        spotId: p.spotId,
+        direction: p.direction,
+        windCount: p.windCount,
+      }));
+  }
+
+  const { data, error } = await supabase
+    .from('planes')
+    .select(PLANES_SELECT_COLUMNS)
+    .in('id', sanitized);
+
+  if (error) {
+    throw new Error(`Failed to fetch planes summary: ${error.message}`);
+  }
+  return ((data as PlaneRow[]) || []).map(rowToPlane);
+}
+
 export async function incrementReleaseCount(
   id: string,
   rawDirection?: unknown,
   env?: SupabaseEnv
-): Promise<SkySpot | null> {
+): Promise<{ spot: SkySpot; planeId: string } | null> {
   const direction = normalizeDirection(rawDirection);
+  const planeId = `plane-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
   const supabase = getSupabaseClient(env);
   if (!supabase) {
     const target = memorySpots.find((s) => s.id === id && !s.isHidden);
@@ -312,7 +431,14 @@ export async function incrementReleaseCount(
         -MAX_RECENT_DIRECTIONS
       );
     }
-    return target;
+    memoryPlanes.push({
+      id: planeId,
+      spotId: id,
+      direction: direction ?? 0,
+      windCount: 0,
+      createdAt: new Date().toISOString(),
+    });
+    return { spot: target, planeId };
   }
 
   const { data: current, error: fetchError } = await supabase
@@ -349,19 +475,42 @@ export async function incrementReleaseCount(
   if (updateError) {
     throw new Error(`Failed to update release count: ${updateError.message}`);
   }
-  return rowToSpot(updated as SpotRow);
+
+  const { error: planeInsertError } = await supabase.from('planes').insert({
+    id: planeId,
+    spot_id: id,
+    direction: direction ?? 0,
+    wind_count: 0,
+  });
+
+  if (planeInsertError) {
+    console.error('Failed to insert plane record:', planeInsertError.message);
+  }
+
+  return { spot: rowToSpot(updated as SpotRow), planeId: planeInsertError ? '' : planeId };
 }
 
 export async function incrementWindCount(
   id: string,
+  rawPlaneId?: unknown,
   env?: SupabaseEnv
-): Promise<SkySpot | null> {
+): Promise<{ spot: SkySpot; planeWindCount?: number } | null> {
+  const planeId = sanitizePlaneId(rawPlaneId);
   const supabase = getSupabaseClient(env);
   if (!supabase) {
     const target = memorySpots.find((s) => s.id === id && !s.isHidden);
     if (!target) return null;
     target.windCount += 1;
-    return target;
+
+    let planeWindCount: number | undefined;
+    if (planeId) {
+      const plane = memoryPlanes.find((p) => p.id === planeId && p.spotId === id);
+      if (plane) {
+        plane.windCount += 1;
+        planeWindCount = plane.windCount;
+      }
+    }
+    return { spot: target, planeWindCount };
   }
 
   const { data: current, error: fetchError } = await supabase
@@ -389,7 +538,33 @@ export async function incrementWindCount(
   if (updateError) {
     throw new Error(`Failed to update wind count: ${updateError.message}`);
   }
-  return rowToSpot(updated as SpotRow);
+
+  let planeWindCount: number | undefined;
+  if (planeId) {
+    const { data: planeRow, error: planeFetchErr } = await supabase
+      .from('planes')
+      .select('id, spot_id, wind_count')
+      .eq('id', planeId)
+      .eq('spot_id', id)
+      .maybeSingle();
+
+    if (!planeFetchErr && planeRow) {
+      const nextPlaneWind =
+        (typeof (planeRow as { wind_count: number | null }).wind_count === 'number'
+          ? (planeRow as { wind_count: number }).wind_count
+          : 0) + 1;
+      const { error: planeUpdateErr } = await supabase
+        .from('planes')
+        .update({ wind_count: nextPlaneWind })
+        .eq('id', planeId)
+        .eq('spot_id', id);
+      if (!planeUpdateErr) {
+        planeWindCount = nextPlaneWind;
+      }
+    }
+  }
+
+  return { spot: rowToSpot(updated as SpotRow), planeWindCount };
 }
 
 export async function reportSpot(
