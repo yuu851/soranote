@@ -223,9 +223,13 @@ export function renderHomePage(): string {
     }
 
     /* 空のステージ（ショート動画風の縦長 9:16 フレーム） */
+    .stage-card {
+      max-width: 520px;
+      margin: 0 auto;
+    }
     .canvas-stage {
       position: relative;
-      width: min(360px, calc(58dvh * 9 / 16), 100%);
+      width: min(420px, calc(74vh * 9 / 16), 100%);
       height: auto;
       margin: 0 auto;
       aspect-ratio: 9 / 16;
@@ -234,63 +238,43 @@ export function renderHomePage(): string {
       user-select: none;
       -webkit-user-select: none;
     }
-    /* PCでは左に大きめの縦長9:16の空・右に場所情報と入力欄の2カラム配置 */
-    @media (min-width: 720px) {
-      .stage-card {
-        display: grid;
-        grid-template-columns: auto minmax(260px, 1fr);
-        grid-template-rows: 1fr auto auto 1fr;
-        column-gap: 40px;
-        max-width: 820px;
-        margin: 8px auto 0;
-        align-items: stretch;
-      }
-      .canvas-stage {
-        grid-column: 1;
-        grid-row: 1 / 5;
-        height: min(72vh, 620px);
-        width: calc(min(72vh, 620px) * 9 / 16);
-        max-width: 380px;
-        margin: 0;
-      }
-      .stage-card .place-bar {
-        grid-column: 2;
-        grid-row: 2;
-        flex-direction: column;
-        align-items: flex-start;
-        gap: 4px;
-        padding: 0 0 14px;
-      }
-      .stage-card .release-box {
-        grid-column: 2;
-        grid-row: 3;
-        border-top: none;
-        padding: 0;
-      }
-      .stage-card .release-row {
-        flex-direction: column;
-        align-items: stretch;
-      }
-      .stage-card .release-row textarea {
-        min-height: 96px;
-      }
-      body.stage-active .stage-card {
-        grid-template-columns: 1fr;
-        grid-template-rows: auto;
-        justify-items: center;
-      }
-      body.stage-active .place-bar,
-      body.stage-active .release-box {
-        display: none;
-      }
-      body.stage-active .canvas-stage {
-        grid-column: 1;
-        grid-row: 1;
-        height: min(78vh, 680px);
-        width: calc(min(78vh, 680px) * 9 / 16);
-        max-width: min(420px, 100%);
-      }
+    /* 手放す操作中は PC・スマホとも全画面の没入モード（PCは縦いっぱいの 9:16 を中央配置） */
+    body.stage-active {
+      overflow: hidden;
+      background: #111111;
     }
+    body.stage-active header,
+    body.stage-active .place-bar,
+    body.stage-active .toolbar,
+    body.stage-active .intro-banner,
+    body.stage-active .release-box,
+    body.stage-active .strip-toggle-wrap,
+    body.stage-active .spot-strip {
+      display: none;
+    }
+    body.stage-active .canvas-stage {
+      position: fixed;
+      inset: 0;
+      margin: auto;
+      height: 100dvh;
+      width: calc(100dvh * 9 / 16);
+      max-width: 100vw;
+      z-index: 90;
+    }
+    body.stage-active .stage-top {
+      top: max(16px, env(safe-area-inset-top));
+      left: 16px;
+      right: 16px;
+    }
+    body.stage-active .stage-meta-mini {
+      display: block;
+      bottom: max(16px, env(safe-area-inset-bottom));
+    }
+    body.stage-active .swipe-hud {
+      bottom: calc(max(16px, env(safe-area-inset-bottom)) + 30px);
+      gap: 10px;
+    }
+    body.stage-active .swipe-guide-text { font-size: 0.84rem; }
     .canvas-stage.interactive {
       cursor: grab;
       touch-action: none;
@@ -612,7 +596,7 @@ export function renderHomePage(): string {
     }
     .after-panel .ghost-btn:hover { background: rgba(255, 255, 255, 0.26); }
 
-    /* スマホ表示（通常時は縦長表示・手放す操作時は 9:16 フルスクリーン） */
+    /* スマホ表示（通常時は縦長表示・手放す操作時は画面いっぱいのフルスクリーン） */
     @media (max-width: 600px) {
       header { padding: 14px 16px 10px; }
       main { padding: 12px 16px 40px; }
@@ -625,40 +609,12 @@ export function renderHomePage(): string {
       .release-row { flex-direction: column; align-items: stretch; }
       .release-box { padding: 12px 14px; }
 
-      body.stage-active { overflow: hidden; }
-      body.stage-active header,
-      body.stage-active .place-bar,
-      body.stage-active .toolbar,
-      body.stage-active .intro-banner,
-      body.stage-active .strip-toggle-wrap,
-      body.stage-active .spot-strip {
-        display: none;
-      }
       body.stage-active .canvas-stage {
-        position: fixed;
-        inset: 0;
         width: 100vw;
         height: 100dvh;
         max-width: none;
-        min-height: 0;
-        max-height: none;
         aspect-ratio: auto;
-        z-index: 90;
       }
-      body.stage-active .stage-top {
-        top: max(16px, env(safe-area-inset-top));
-        left: 16px;
-        right: 16px;
-      }
-      body.stage-active .stage-meta-mini {
-        display: block;
-        bottom: max(16px, env(safe-area-inset-bottom));
-      }
-      body.stage-active .swipe-hud {
-        bottom: calc(max(16px, env(safe-area-inset-bottom)) + 30px);
-        gap: 10px;
-      }
-      body.stage-active .swipe-guide-text { font-size: 0.84rem; }
     }
 
     /* 他の空サムネイル一覧（初期状態は閉じる） */
