@@ -1696,9 +1696,9 @@ export function renderHomePage(): string {
       const pw = Math.round(Math.min(200, Math.max(164, W * 0.46)));
       const pad = 14;
       const charLen = Array.from(text).length;
-      const fontSize = charLen > 50 ? 12 : 12.5;
-      const lineH = 19;
-      const font = '400 ' + fontSize + 'px -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Noto Sans JP", sans-serif';
+      const fontSize = charLen > 50 ? 12.2 : 12.8;
+      const lineH = 21;
+      const font = '400 ' + fontSize + 'px "Hiragino Mincho ProN", "Yu Mincho", "YuMincho", "Noto Serif JP", "Times New Roman", serif';
       const measure = document.createElement('canvas').getContext('2d');
       measure.font = font;
       const lines = wrapText(measure, text, pw - pad * 2, 7);
@@ -1707,7 +1707,7 @@ export function renderHomePage(): string {
       const paperRgb = tintRgb([248, 246, 241], avg, 0.18);
       const backRgb = tintRgb([232, 230, 224], avg, 0.2);
       const flapRgb = tintRgb([218, 215, 208], avg, 0.22);
-      const inkRgb = tintRgb([58, 58, 60], avg, 0.12);
+      const inkRgb = tintRgb([92, 95, 102], avg, 0.26);
 
       const pc = document.createElement('canvas');
       pc.width = Math.round(pw * dpr);
@@ -1716,10 +1716,10 @@ export function renderHomePage(): string {
       p.scale(dpr, dpr);
       p.fillStyle = 'rgba(' + paperRgb[0] + ',' + paperRgb[1] + ',' + paperRgb[2] + ',0.9)';
       p.fillRect(0, 0, pw, ph);
-      p.strokeStyle = 'rgba(0, 0, 0, 0.06)';
+      p.strokeStyle = 'rgba(0, 0, 0, 0.04)';
       p.lineWidth = 1;
       p.strokeRect(0.5, 0.5, pw - 1, ph - 1);
-      p.fillStyle = 'rgb(' + inkRgb[0] + ',' + inkRgb[1] + ',' + inkRgb[2] + ')';
+      p.fillStyle = 'rgba(' + inkRgb[0] + ',' + inkRgb[1] + ',' + inkRgb[2] + ',0.82)';
       p.font = font;
       p.textBaseline = 'top';
       const top = (ph - lines.length * lineH) / 2 + 2;
