@@ -757,7 +757,7 @@ export function renderHomePage(): string {
           <button type="submit" class="primary-btn" id="releaseSubmitBtn">この空に飛ばす</button>
         </div>
         <div class="release-hint">
-          <span>この言葉はブラウザ内だけで消え、サーバーには一切送信されません。</span>
+          <span>言葉は一切送信・保存せず、紙飛行機が飛び立った回数と方向だけを匿名で記録します。</span>
           <span id="charCount">0 / 250</span>
         </div>
       </form>
@@ -977,7 +977,8 @@ export function renderHomePage(): string {
       ctx.clearRect(0, 0, W, H);
 
       if (!spot || !spot.releaseCount) return;
-      const trailCount = Math.min(4, spot.releaseCount);
+      const dirs = Array.isArray(spot.recentDirections) ? spot.recentDirections.slice(-4) : [];
+      const trailCount = Math.min(4, Math.max(spot.releaseCount, dirs.length));
       const baseSeed = hashString(spot.id);
       const isNight = spot.kind === 'night';
       const isSunset = spot.kind === 'sunset';
@@ -988,12 +989,31 @@ export function renderHomePage(): string {
         const r2 = ((seed * 3) % 100) / 100;
         const r3 = ((seed * 7) % 100) / 100;
 
-        const sx = W * (0.1 + r1 * 0.65);
-        const sy = H * (0.28 + r2 * 0.36);
-        const ex = Math.min(W * 0.94, sx + W * (0.16 + r3 * 0.2));
-        const ey = Math.max(H * 0.06, sy - H * (0.14 + r1 * 0.16));
-        const cx1 = (sx + ex) / 2 - W * 0.04;
-        const cy1 = (sy + ey) / 2 - H * (0.04 + r2 * 0.06);
+        const hasDir = i < dirs.length && typeof dirs[i] === 'number';
+        let sx;
+        let sy;
+        let ex;
+        let ey;
+        let cx1;
+        let cy1;
+
+        if (hasDir) {
+          const dir = Math.max(-1, Math.min(1, dirs[i]));
+          sx = W * (0.44 + (r1 - 0.5) * 0.14 + (i - 1.5) * 0.03);
+          sy = H * (0.44 + (r2 - 0.5) * 0.14);
+          const spanX = dir * W * (0.28 + r3 * 0.12) + (Math.abs(dir) < 0.08 ? (r1 - 0.5) * W * 0.1 : 0);
+          ex = Math.max(W * 0.06, Math.min(W * 0.94, sx + spanX));
+          ey = Math.max(H * 0.06, sy - H * (0.2 + r1 * 0.1));
+          cx1 = (sx + ex) / 2 - dir * W * 0.03;
+          cy1 = (sy + ey) / 2 - H * (0.04 + r2 * 0.05);
+        } else {
+          sx = W * (0.1 + r1 * 0.65);
+          sy = H * (0.28 + r2 * 0.36);
+          ex = Math.min(W * 0.94, sx + W * (0.16 + r3 * 0.2));
+          ey = Math.max(H * 0.06, sy - H * (0.14 + r1 * 0.16));
+          cx1 = (sx + ex) / 2 - W * 0.04;
+          cy1 = (sy + ey) / 2 - H * (0.04 + r2 * 0.06);
+        }
 
         const grad = ctx.createLinearGradient(sx, sy, ex, ey);
         const alphaBase = isNight ? 0.19 : 0.26;
@@ -1189,13 +1209,20 @@ export function renderHomePage(): string {
 
     function lerp(a, b, t) { return a + (b - a) * t; }
 
-    function notifyServerRelease(spot) {
+    function notifyServerRelease(spot, direction) {
       setLastReleasedSpotId(spot.id);
-      fetch('/api/spots/' + encodeURIComponent(spot.id) + '/release', { method: 'POST' })
+      fetch('/api/spots/' + encodeURIComponent(spot.id) + '/release', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ direction }),
+      })
         .then((r) => r.json())
         .then((data) => {
           if (typeof data.releaseCount === 'number') {
             spot.releaseCount = data.releaseCount;
+            if (Array.isArray(data.recentDirections)) {
+              spot.recentDirections = data.recentDirections;
+            }
             const isMine = getMySpotIds().includes(spot.id);
             document.getElementById('placeSub').textContent = isMine
               ? 'あなたの空から、' + spot.releaseCount + '機の紙飛行機が飛び立ちました'
@@ -1308,7 +1335,8 @@ export function renderHomePage(): string {
       document.getElementById('canvasStage').classList.remove('interactive');
       playWindSound();
       if (navigator.vibrate) navigator.vibrate(18);
-      notifyServerRelease(s.spot);
+      const direction = Math.max(-1, Math.min(1, Math.round((-s.pullX / 100) * 100) / 100));
+      notifyServerRelease(s.spot, direction);
     }
 
     function drawSleekPlane(ctx, px, py, angle, scale, alpha, blendToSky, avg, palette) {

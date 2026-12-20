@@ -2,7 +2,10 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { Area, SceneTag, SkyKind, SkySpot } from './types.js';
 
 export const AUTO_HIDE_REPORT_THRESHOLD = 3;
+export const MAX_RECENT_DIRECTIONS = 4;
 const STORAGE_BUCKET = 'spot-images';
+const SPOT_SELECT_COLUMNS =
+  'id, kind, image_url, area, scene_tag, created_at, release_count, recent_directions, report_count, is_hidden';
 
 interface SpotRow {
   id: string;
@@ -12,8 +15,15 @@ interface SpotRow {
   scene_tag: string;
   created_at: string;
   release_count: number;
+  recent_directions: number[] | null;
   report_count: number;
   is_hidden: boolean;
+}
+
+export function normalizeDirection(raw: unknown): number | null {
+  if (typeof raw !== 'number' || !Number.isFinite(raw)) return null;
+  const clamped = Math.max(-1, Math.min(1, raw));
+  return Math.round(clamped * 100) / 100;
 }
 
 function rowToSpot(row: SpotRow): SkySpot {
@@ -25,6 +35,9 @@ function rowToSpot(row: SpotRow): SkySpot {
     sceneTag: row.scene_tag as SceneTag,
     createdAt: row.created_at,
     releaseCount: row.release_count,
+    recentDirections: Array.isArray(row.recent_directions)
+      ? row.recent_directions.slice(-MAX_RECENT_DIRECTIONS)
+      : [],
     reportCount: row.report_count,
     isHidden: row.is_hidden,
   };
@@ -67,6 +80,7 @@ const memorySpots: SkySpot[] = [
     sceneTag: '朝早く',
     createdAt: new Date(Date.now() - 1000 * 60 * 30).toISOString(),
     releaseCount: 4,
+    recentDirections: [],
     reportCount: 0,
     isHidden: false,
   },
@@ -78,6 +92,7 @@ const memorySpots: SkySpot[] = [
     sceneTag: '朝早く',
     createdAt: new Date(Date.now() - 1000 * 60 * 95).toISOString(),
     releaseCount: 3,
+    recentDirections: [],
     reportCount: 0,
     isHidden: false,
   },
@@ -89,6 +104,7 @@ const memorySpots: SkySpot[] = [
     sceneTag: '帰り道',
     createdAt: new Date(Date.now() - 1000 * 60 * 140).toISOString(),
     releaseCount: 7,
+    recentDirections: [],
     reportCount: 0,
     isHidden: false,
   },
@@ -100,6 +116,7 @@ const memorySpots: SkySpot[] = [
     sceneTag: '雨上がり',
     createdAt: new Date(Date.now() - 1000 * 60 * 200).toISOString(),
     releaseCount: 2,
+    recentDirections: [],
     reportCount: 0,
     isHidden: false,
   },
@@ -111,6 +128,7 @@ const memorySpots: SkySpot[] = [
     sceneTag: 'ベランダ',
     createdAt: new Date(Date.now() - 1000 * 60 * 320).toISOString(),
     releaseCount: 5,
+    recentDirections: [],
     reportCount: 0,
     isHidden: false,
   },
@@ -122,6 +140,7 @@ const memorySpots: SkySpot[] = [
     sceneTag: '静かな夜',
     createdAt: new Date(Date.now() - 1000 * 60 * 480).toISOString(),
     releaseCount: 6,
+    recentDirections: [],
     reportCount: 0,
     isHidden: false,
   },
@@ -141,7 +160,7 @@ export async function listVisibleSpots(): Promise<SkySpot[]> {
 
   const { data, error } = await supabase
     .from('spots')
-    .select('id, kind, image_url, area, scene_tag, created_at, release_count, report_count, is_hidden')
+    .select(SPOT_SELECT_COLUMNS)
     .eq('is_hidden', false)
     .order('created_at', { ascending: false })
     .limit(100);
@@ -170,6 +189,7 @@ export async function createSpot(input: {
       sceneTag: input.sceneTag,
       createdAt: new Date().toISOString(),
       releaseCount: 0,
+      recentDirections: [],
       reportCount: 0,
       isHidden: false,
     };
@@ -203,7 +223,7 @@ export async function createSpot(input: {
       area: input.area,
       scene_tag: input.sceneTag,
     })
-    .select('id, kind, image_url, area, scene_tag, created_at, release_count, report_count, is_hidden')
+    .select(SPOT_SELECT_COLUMNS)
     .single();
 
   if (error) {
@@ -214,18 +234,27 @@ export async function createSpot(input: {
   return rowToSpot(data as SpotRow);
 }
 
-export async function incrementReleaseCount(id: string): Promise<SkySpot | null> {
+export async function incrementReleaseCount(
+  id: string,
+  rawDirection?: unknown
+): Promise<SkySpot | null> {
+  const direction = normalizeDirection(rawDirection);
   const supabase = getSupabaseClient();
   if (!supabase) {
     const target = memorySpots.find((s) => s.id === id && !s.isHidden);
     if (!target) return null;
     target.releaseCount += 1;
+    if (direction !== null) {
+      target.recentDirections = [...target.recentDirections, direction].slice(
+        -MAX_RECENT_DIRECTIONS
+      );
+    }
     return target;
   }
 
   const { data: current, error: fetchError } = await supabase
     .from('spots')
-    .select('id, kind, image_url, area, scene_tag, created_at, release_count, report_count, is_hidden')
+    .select(SPOT_SELECT_COLUMNS)
     .eq('id', id)
     .eq('is_hidden', false)
     .maybeSingle();
@@ -235,11 +264,23 @@ export async function incrementReleaseCount(id: string): Promise<SkySpot | null>
   }
   if (!current) return null;
 
+  const currentRow = current as SpotRow;
+  const existingDirs = Array.isArray(currentRow.recent_directions)
+    ? currentRow.recent_directions
+    : [];
+  const nextDirs =
+    direction !== null
+      ? [...existingDirs, direction].slice(-MAX_RECENT_DIRECTIONS)
+      : existingDirs;
+
   const { data: updated, error: updateError } = await supabase
     .from('spots')
-    .update({ release_count: (current as SpotRow).release_count + 1 })
+    .update({
+      release_count: currentRow.release_count + 1,
+      recent_directions: nextDirs,
+    })
     .eq('id', id)
-    .select('id, kind, image_url, area, scene_tag, created_at, release_count, report_count, is_hidden')
+    .select(SPOT_SELECT_COLUMNS)
     .single();
 
   if (updateError) {

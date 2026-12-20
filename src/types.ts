@@ -66,6 +66,8 @@ export interface SkySpot {
   createdAt: string;
   /** この空で誰かがそっと手放した回数（言葉の中身は一切保存しない） */
   releaseCount: number;
+  /** 直近4回分の飛び立った横方向（-1: 左 〜 0: 中央 〜 1: 右） */
+  recentDirections: number[];
   reportCount: number;
   isHidden: boolean;
 }
@@ -78,4 +80,5 @@ export interface PublicSkySpot {
   sceneTag: SceneTag;
   fuzzyTime: string;
   releaseCount: number;
+  recentDirections: number[];
 }

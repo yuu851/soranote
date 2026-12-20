@@ -48,11 +48,21 @@ describe('store (memory fallback mode)', () => {
       sceneTag: '朝早く',
     });
 
-    const updated = await incrementReleaseCount(created.id);
+    const updated = await incrementReleaseCount(created.id, 0.42);
     assert.ok(updated);
     assert.equal(updated.releaseCount, 1);
+    assert.deepEqual(updated.recentDirections, [0.42]);
 
-    const missing = await incrementReleaseCount('non-existent-id');
+    // クランプと直近4件制限の確認
+    await incrementReleaseCount(created.id, -2.5);
+    await incrementReleaseCount(created.id, 0);
+    await incrementReleaseCount(created.id, 0.75);
+    const fifth = await incrementReleaseCount(created.id, 1.9);
+    assert.ok(fifth);
+    assert.equal(fifth.releaseCount, 5);
+    assert.deepEqual(fifth.recentDirections, [-1, 0, 0.75, 1]);
+
+    const missing = await incrementReleaseCount('non-existent-id', 0.2);
     assert.equal(missing, null);
   });
 

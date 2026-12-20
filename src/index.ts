@@ -48,6 +48,7 @@ function toPublicSpot(spot: SkySpot): PublicSkySpot {
     sceneTag: spot.sceneTag,
     fuzzyTime: toFuzzyTimeJst(spot.createdAt),
     releaseCount: spot.releaseCount,
+    recentDirections: spot.recentDirections,
   };
 }
 
@@ -150,14 +151,21 @@ app.post('/api/spots', async (c) => {
   }
 });
 
-// 誰かがそっと手放したカウントを増やす（言葉テキスト自体は一切受け取らない）
+// 誰かがそっと手放したカウントと飛び立った方向（-1〜1）を記録する（言葉テキストは一切受け取らない）
 app.post('/api/spots/:id/release', async (c) => {
   try {
-    const updated = await incrementReleaseCount(c.req.param('id'));
+    const body = await c.req.json().catch(() => null);
+    const rawDirection =
+      body && typeof body === 'object' ? (body as { direction?: unknown }).direction : undefined;
+    const updated = await incrementReleaseCount(c.req.param('id'), rawDirection);
     if (!updated) {
       return c.json({ error: '対象の空が見つかりません。' }, 404);
     }
-    return c.json({ ok: true, releaseCount: updated.releaseCount });
+    return c.json({
+      ok: true,
+      releaseCount: updated.releaseCount,
+      recentDirections: updated.recentDirections,
+    });
   } catch (err) {
     console.error(err);
     return c.json({ error: '更新に失敗しました。' }, 500);
