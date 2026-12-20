@@ -222,12 +222,12 @@ export function renderHomePage(): string {
       color: #8c8c8c;
     }
 
-    /* 空のステージ（ショート動画風の縦長 9:16 フレーム・PCでも入力欄まで1画面に収める） */
+    /* 空のステージ（ショート動画風の縦長 9:16 フレーム） */
     .canvas-stage {
       position: relative;
       width: auto;
       max-width: min(400px, 100%);
-      height: clamp(300px, 52vh, 500px);
+      height: clamp(320px, 56vh, 540px);
       margin: 0 auto;
       aspect-ratio: 9 / 16;
       background: #ececec;
@@ -235,9 +235,58 @@ export function renderHomePage(): string {
       user-select: none;
       -webkit-user-select: none;
     }
-    @media (min-width: 601px) {
+    /* PCでは左に縦長9:16の空・右に場所情報と入力欄の2カラム配置にして余白と細さを解消 */
+    @media (min-width: 720px) {
+      .stage-card {
+        display: grid;
+        grid-template-columns: auto minmax(280px, 1fr);
+        grid-template-rows: 1fr auto auto 1fr;
+        column-gap: 36px;
+        max-width: 780px;
+        margin: 8px auto 0;
+        align-items: stretch;
+      }
+      .canvas-stage {
+        grid-column: 1;
+        grid-row: 1 / 5;
+        height: min(68vh, 580px);
+        max-width: 340px;
+        margin: 0;
+      }
+      .stage-card .place-bar {
+        grid-column: 2;
+        grid-row: 2;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 4px;
+        padding: 0 0 14px;
+      }
+      .stage-card .release-box {
+        grid-column: 2;
+        grid-row: 3;
+        border-top: none;
+        padding: 0;
+      }
+      .stage-card .release-row {
+        flex-direction: column;
+        align-items: stretch;
+      }
+      .stage-card .release-row textarea {
+        min-height: 96px;
+      }
+      body.stage-active .stage-card {
+        grid-template-columns: 1fr;
+        grid-template-rows: auto;
+        justify-items: center;
+      }
+      body.stage-active .place-bar,
+      body.stage-active .release-box {
+        display: none;
+      }
       body.stage-active .canvas-stage {
-        height: clamp(360px, 72vh, 660px);
+        grid-column: 1;
+        grid-row: 1;
+        height: min(76vh, 660px);
         max-width: min(440px, 100%);
       }
     }
