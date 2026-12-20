@@ -878,18 +878,18 @@ export function renderHomePage(): string {
         <button class="close-btn" id="closeUploadBtn" aria-label="閉じる">×</button>
       </div>
       <div class="warn-box">
-        投稿前の確認：人が写り込んでいないか、自宅や学校など正確な場所が特定できるものが写っていないかご確認ください。位置情報（EXIF）は自動で削除され、選んだ範囲のみ表示されます。
+        投稿前の確認：空が上半分〜7割ほど入った風景写真も投稿できます。人・看板・自宅や学校など正確な場所が特定できるものが写っていないかご確認ください。位置情報（EXIF）はブラウザ経由の投稿時に自動で削除され、選んだ範囲のみ表示されます。
       </div>
       <form id="uploadForm">
         <div class="field">
-          <label for="photoInput">1. 空の写真（必須）</label>
+          <label for="photoInput">1. 空が見える写真（必須・風景も可）</label>
           <div class="file-picker">
             <label for="photoInput" class="ghost-btn" style="display:inline-block;margin:0;font-weight:400;">写真を選ぶ</label>
             <span class="file-name" id="fileNameLabel">選択されていません</span>
             <input type="file" id="photoInput" class="file-input-hidden" accept="image/*" />
           </div>
           <img id="previewImg" class="preview-img" alt="プレビュー" />
-          <div class="field-hint">縦向きで撮った空がおすすめです。横長の写真は中央が 9:16 に切り抜かれます。</div>
+          <div class="field-hint">縦向きで撮った「上半分〜7割が空」の写真がおすすめです。横長の写真は中央が 9:16 に切り抜かれます。</div>
           <div class="field-hint" id="detectStatus">写真を選ぶと、色から空の種類を自動判定します。</div>
           <div class="dark-warn" id="darkWarn">写真が真っ暗に近いようです。もう少し空の色が見える写真をお試しください。</div>
         </div>
@@ -1956,7 +1956,9 @@ export function renderHomePage(): string {
             const ctx = canvas.getContext('2d');
             ctx.drawImage(img, sx, sy, sw, sh, 0, 0, outW, outH);
 
-            const data = ctx.getImageData(0, 0, outW, outH).data;
+            // 風景写真（下部に木々・海・街並み等）でも空の種類を正しく判定できるよう、上半分のみの色を平均する
+            const sampleH = Math.max(1, Math.round(outH * 0.5));
+            const data = ctx.getImageData(0, 0, outW, sampleH).data;
             let r = 0, g = 0, b = 0, n = 0;
             for (let i = 0; i < data.length; i += 24) {
               r += data[i]; g += data[i + 1]; b += data[i + 2]; n++;
