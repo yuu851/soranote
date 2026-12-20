@@ -3,8 +3,7 @@
 誰かが撮った「空」に、いま手放したい言葉を紙飛行機にして飛ばすミニマルなWebアプリ。
 （ZEN Study プログラミングコンテスト2026 冬 応募予定 / 締切: 2027年1月17日）
 
-- **公開URL**：https://sora-to-tsuchi.onrender.com
-  （※Render無料プランのため、休止後の初回表示に30〜50秒ほどかかる場合があります）
+- **公開URL**：https://sora-to-tsuchi.yuu851.workers.dev
 - **GitHub**：https://github.com/yuu851/sora-to-tsuchi
 
 ## 主な機能
@@ -25,7 +24,7 @@
 - **言語**：TypeScript / HTML / CSS / JavaScript
 - **ランタイム / フレームワーク**：Node.js / Hono
 - **データベース / 画像保存**：Supabase（PostgreSQL + Storage）
-- **ホスティング**：Render
+- **ホスティング**：Cloudflare Workers（Workers Static Assets）
 
 ## ローカル起動・テスト
 
