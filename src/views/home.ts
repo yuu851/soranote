@@ -1726,14 +1726,20 @@ export function renderHomePage(): string {
         s.curY = y;
         const aimAngle = Math.atan2(-(120 + p * 80), -s.pullX * 1.25);
 
-        // 折り終わりが近づいたら、飛ぶ方向の控えめな点線ガイド
+        // 折り終わりが近づいたら、紙飛行機の先端（頂点）から飛ぶ方向へまっすぐ点線ガイドを出す
         if (p > 0.7) {
           const guideAlpha = ((p - 0.7) / 0.3) * 0.6;
+          const noseDist = 22 * 0.95 + 2;
+          const noseX = x + Math.cos(aimAngle) * noseDist;
+          const noseY = y + Math.sin(aimAngle) * noseDist;
+          const guideLen = Math.min(H * 0.34, Math.max(90, (y - topY) * 1.1));
+          const endX = Math.max(W * 0.08, Math.min(W * 0.92, noseX + Math.cos(aimAngle) * guideLen));
+          const endY = Math.max(18, noseY + Math.sin(aimAngle) * guideLen);
           ctx.save();
           ctx.setLineDash([3, 6]);
           ctx.beginPath();
-          ctx.moveTo(x, y - 18);
-          ctx.lineTo(cx - s.pullX * 1.2, Math.max(18, topY - 70));
+          ctx.moveTo(noseX, noseY);
+          ctx.lineTo(endX, endY);
           ctx.strokeStyle =
             'rgba(' + palette.trail[0] + ',' + palette.trail[1] + ',' + palette.trail[2] + ',' +
             guideAlpha.toFixed(2) + ')';
