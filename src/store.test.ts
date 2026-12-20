@@ -10,6 +10,7 @@ const {
   AUTO_HIDE_REPORT_THRESHOLD,
   createSpot,
   incrementReleaseCount,
+  incrementWindCount,
   isSupabaseEnabled,
   listVisibleSpots,
   reportSpot,
@@ -67,6 +68,23 @@ describe('store (memory fallback mode)', () => {
     assert.deepEqual(fifth.recentDirections, [-1, 0, 0.75, 1]);
 
     const missing = await incrementReleaseCount('non-existent-id', 0.2);
+    assert.equal(missing, null);
+  });
+
+  it('increments wind count anonymously without storing text', async () => {
+    const created = await createSpot({
+      kind: 'sunset',
+      imageUrl: 'data:image/jpeg;base64,test-wind',
+      area: '海外のどこか',
+      sceneTag: '',
+    });
+
+    assert.equal(created.windCount, 0);
+    const updated = await incrementWindCount(created.id);
+    assert.ok(updated);
+    assert.equal(updated.windCount, 1);
+
+    const missing = await incrementWindCount('does-not-exist');
     assert.equal(missing, null);
   });
 

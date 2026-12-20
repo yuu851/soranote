@@ -5,7 +5,7 @@ export const AUTO_HIDE_REPORT_THRESHOLD = 3;
 export const MAX_RECENT_DIRECTIONS = 4;
 const STORAGE_BUCKET = 'spot-images';
 const SPOT_SELECT_COLUMNS =
-  'id, kind, image_url, area, country, scene_tag, taken_bucket, created_at, release_count, recent_directions, report_count, is_hidden';
+  'id, kind, image_url, area, country, scene_tag, taken_bucket, created_at, release_count, recent_directions, wind_count, report_count, is_hidden';
 
 interface SpotRow {
   id: string;
@@ -18,6 +18,7 @@ interface SpotRow {
   created_at: string;
   release_count: number;
   recent_directions: number[] | null;
+  wind_count: number | null;
   report_count: number;
   is_hidden: boolean;
 }
@@ -51,6 +52,7 @@ function rowToSpot(row: SpotRow): SkySpot {
     recentDirections: Array.isArray(row.recent_directions)
       ? row.recent_directions.slice(-MAX_RECENT_DIRECTIONS)
       : [],
+    windCount: typeof row.wind_count === 'number' ? row.wind_count : 0,
     reportCount: row.report_count,
     isHidden: row.is_hidden,
   };
@@ -107,6 +109,7 @@ const memorySpots: SkySpot[] = [
     createdAt: new Date(Date.now() - 1000 * 60 * 30).toISOString(),
     releaseCount: 4,
     recentDirections: [],
+    windCount: 0,
     reportCount: 0,
     isHidden: false,
   },
@@ -121,6 +124,7 @@ const memorySpots: SkySpot[] = [
     createdAt: new Date(Date.now() - 1000 * 60 * 95).toISOString(),
     releaseCount: 3,
     recentDirections: [],
+    windCount: 0,
     reportCount: 0,
     isHidden: false,
   },
@@ -135,6 +139,7 @@ const memorySpots: SkySpot[] = [
     createdAt: new Date(Date.now() - 1000 * 60 * 140).toISOString(),
     releaseCount: 7,
     recentDirections: [],
+    windCount: 0,
     reportCount: 0,
     isHidden: false,
   },
@@ -149,6 +154,7 @@ const memorySpots: SkySpot[] = [
     createdAt: new Date(Date.now() - 1000 * 60 * 200).toISOString(),
     releaseCount: 2,
     recentDirections: [],
+    windCount: 0,
     reportCount: 0,
     isHidden: false,
   },
@@ -163,6 +169,7 @@ const memorySpots: SkySpot[] = [
     createdAt: new Date(Date.now() - 1000 * 60 * 320).toISOString(),
     releaseCount: 5,
     recentDirections: [],
+    windCount: 0,
     reportCount: 0,
     isHidden: false,
   },
@@ -177,6 +184,7 @@ const memorySpots: SkySpot[] = [
     createdAt: new Date(Date.now() - 1000 * 60 * 480).toISOString(),
     releaseCount: 6,
     recentDirections: [],
+    windCount: 0,
     reportCount: 0,
     isHidden: false,
   },
@@ -241,6 +249,7 @@ export async function createSpot(
       createdAt: new Date().toISOString(),
       releaseCount: 0,
       recentDirections: [],
+      windCount: 0,
       reportCount: 0,
       isHidden: false,
     };
@@ -339,6 +348,46 @@ export async function incrementReleaseCount(
 
   if (updateError) {
     throw new Error(`Failed to update release count: ${updateError.message}`);
+  }
+  return rowToSpot(updated as SpotRow);
+}
+
+export async function incrementWindCount(
+  id: string,
+  env?: SupabaseEnv
+): Promise<SkySpot | null> {
+  const supabase = getSupabaseClient(env);
+  if (!supabase) {
+    const target = memorySpots.find((s) => s.id === id && !s.isHidden);
+    if (!target) return null;
+    target.windCount += 1;
+    return target;
+  }
+
+  const { data: current, error: fetchError } = await supabase
+    .from('spots')
+    .select(SPOT_SELECT_COLUMNS)
+    .eq('id', id)
+    .eq('is_hidden', false)
+    .maybeSingle();
+
+  if (fetchError) {
+    throw new Error(`Failed to load spot for wind: ${fetchError.message}`);
+  }
+  if (!current) return null;
+
+  const currentRow = current as SpotRow;
+  const nextWind = (typeof currentRow.wind_count === 'number' ? currentRow.wind_count : 0) + 1;
+
+  const { data: updated, error: updateError } = await supabase
+    .from('spots')
+    .update({ wind_count: nextWind })
+    .eq('id', id)
+    .select(SPOT_SELECT_COLUMNS)
+    .single();
+
+  if (updateError) {
+    throw new Error(`Failed to update wind count: ${updateError.message}`);
   }
   return rowToSpot(updated as SpotRow);
 }

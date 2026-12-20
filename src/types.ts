@@ -100,6 +100,8 @@ export interface SkySpot {
   releaseCount: number;
   /** 直近4回分の飛び立った横方向（-1: 左 〜 0: 中央 〜 1: 右） */
   recentDirections: number[];
+  /** 誰かがそっと追い風を送った回数（中身や個人情報は一切記録しない） */
+  windCount: number;
   reportCount: number;
   isHidden: boolean;
 }
@@ -114,4 +116,5 @@ export interface PublicSkySpot {
   fuzzyTime: string;
   releaseCount: number;
   recentDirections: number[];
+  windCount: number;
 }

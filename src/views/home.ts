@@ -830,6 +830,7 @@ export function renderHomePage(): string {
     <div class="dock-toolbar">
       <div class="filter-group" id="kindFilters">${skyFilterChipsHtml}</div>
       <div class="dock-links">
+        <button class="glass-btn hidden" id="sendWindBtn" type="button" title="誰かが飛ばした飛行機雲に、そっと追い風を送ります">風を送る</button>
         <button class="glass-btn hidden" id="lastSpotBtn" type="button">前回</button>
         <button class="glass-btn" id="openStripBtn" type="button">一覧</button>
         <button class="glass-btn" id="nextSpotBtn" type="button">別の空へ →</button>
@@ -1215,6 +1216,10 @@ export function renderHomePage(): string {
         !(lastId && allSpots.some((s) => s.id === lastId))
       );
 
+      const sendWindBtn = document.getElementById('sendWindBtn');
+      sendWindBtn.classList.toggle('hidden', !(spot && spot.releaseCount > 0));
+      sendWindBtn.disabled = false;
+
       const myIds = getMySpotIds();
       document.getElementById('openMySpotsBtn').classList.toggle(
         'hidden',
@@ -1251,12 +1256,13 @@ export function renderHomePage(): string {
       stageMetaMini.textContent = placePrefix + ' · ' + spot.fuzzyTime;
 
       const isMine = myIds.includes(spot.id);
+      const windSuffix = spot.windCount > 0 ? '・追い風 ' + spot.windCount + '回' : '';
       if (isMine && spot.releaseCount > 0) {
-        placeSub.textContent = 'あなたの空から、' + spot.releaseCount + '機の紙飛行機が飛び立ちました';
+        placeSub.textContent = 'あなたの空から、' + spot.releaseCount + '機の紙飛行機が飛び立ちました' + windSuffix;
       } else if (isMine) {
         placeSub.textContent = 'あなたが差し出した空';
       } else if (spot.releaseCount > 0) {
-        placeSub.textContent = '誰かの飛行機雲の名残が残っています';
+        placeSub.textContent = '誰かの飛行機雲の名残が残っています' + windSuffix;
       } else {
         placeSub.textContent = '';
       }
@@ -2084,6 +2090,105 @@ export function renderHomePage(): string {
       document.getElementById('stripModal').classList.remove('open');
     });
 
+    function playTailwindBreeze(spot) {
+      const stage = document.getElementById('canvasStage');
+      const canvas = document.getElementById('effectCanvas');
+      const dpr = window.devicePixelRatio || 1;
+      const W = stage.clientWidth;
+      const H = stage.clientHeight;
+      if (!W || !H) return;
+      canvas.width = Math.round(W * dpr);
+      canvas.height = Math.round(H * dpr);
+      const ctx = canvas.getContext('2d');
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const totalMs = prefersReduced ? 600 : 2200;
+      const startAt = performance.now();
+      const rgb = spot.kind === 'night' ? '220,232,255' : spot.kind === 'sunset' ? '255,240,226' : '255,255,255';
+      const lines = [
+        { y0: 0.72, amp: 22, len: 0.34, delay: 0.0, w: 1.5 },
+        { y0: 0.56, amp: 18, len: 0.42, delay: 0.08, w: 1.9 },
+        { y0: 0.42, amp: 24, len: 0.36, delay: 0.14, w: 1.4 },
+        { y0: 0.64, amp: 14, len: 0.28, delay: 0.2, w: 1.2 },
+        { y0: 0.32, amp: 20, len: 0.38, delay: 0.12, w: 1.6 },
+        { y0: 0.48, amp: 16, len: 0.32, delay: 0.24, w: 1.3 },
+      ];
+
+      function frame(now) {
+        if (stageState !== 'idle') return;
+        const t = Math.min(1, (now - startAt) / totalMs);
+        ctx.clearRect(0, 0, W, H);
+
+        for (const ln of lines) {
+          const lt = (t - ln.delay) / (1 - ln.delay);
+          if (lt <= 0 || lt >= 1) continue;
+          const ease = 1 - Math.pow(1 - lt, 2);
+          const alpha = Math.sin(lt * Math.PI) * 0.36;
+          const headX = lerp(-W * 0.15, W * 1.15, ease);
+          const tailX = headX - W * ln.len;
+          const baseY = H * ln.y0 - ease * H * 0.16;
+
+          const grad = ctx.createLinearGradient(tailX, baseY, headX, baseY);
+          grad.addColorStop(0, 'rgba(' + rgb + ',0)');
+          grad.addColorStop(0.55, 'rgba(' + rgb + ',' + alpha.toFixed(3) + ')');
+          grad.addColorStop(1, 'rgba(' + rgb + ',0)');
+
+          ctx.save();
+          ctx.beginPath();
+          ctx.moveTo(tailX, baseY + Math.sin(ease * 3) * ln.amp * 0.4);
+          ctx.bezierCurveTo(
+            lerp(tailX, headX, 0.35),
+            baseY - ln.amp,
+            lerp(tailX, headX, 0.68),
+            baseY + ln.amp * 0.6,
+            headX,
+            baseY - ln.amp * 0.25
+          );
+          ctx.strokeStyle = grad;
+          ctx.lineWidth = ln.w;
+          ctx.lineCap = 'round';
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        if (t < 1) {
+          requestAnimationFrame(frame);
+        } else {
+          ctx.clearRect(0, 0, W, H);
+        }
+      }
+
+      requestAnimationFrame(frame);
+    }
+
+    document.getElementById('sendWindBtn').addEventListener('click', () => {
+      if (stageState !== 'idle') return;
+      const spot = getCurrentSpot();
+      if (!spot || !spot.releaseCount) return;
+      const btn = document.getElementById('sendWindBtn');
+      btn.disabled = true;
+      playWindSound();
+      playTailwindBreeze(spot);
+      document.getElementById('placeSub').textContent = 'そっと追い風を送りました';
+
+      fetch('/api/spots/' + encodeURIComponent(spot.id) + '/wind', { method: 'POST' })
+        .then((r) => r.json())
+        .then((data) => {
+          if (typeof data.windCount === 'number') {
+            spot.windCount = data.windCount;
+            const isMine = getMySpotIds().includes(spot.id);
+            document.getElementById('placeSub').textContent = isMine
+              ? 'あなたの空から、' + spot.releaseCount + '機の紙飛行機が飛び立ちました・追い風 ' + spot.windCount + '回'
+              : 'そっと追い風を送りました（合計 ' + spot.windCount + '回）';
+          }
+        })
+        .catch(() => {})
+        .finally(() => {
+          setTimeout(() => { btn.disabled = false; }, 1400);
+        });
+    });
+
     document.getElementById('lastSpotBtn').addEventListener('click', () => {
       const lastId = getLastReleasedSpotId();
       if (!lastId) return;
@@ -2168,9 +2273,10 @@ export function renderHomePage(): string {
         title.textContent = prefix + '（' + (SKY_LABELS[spot.kind] || '空') + '・' + spot.fuzzyTime + '）';
         const count = document.createElement('div');
         count.className = 'my-spot-count';
+        const windText = spot.windCount > 0 ? '・追い風 ' + spot.windCount + ' 回' : '';
         count.textContent =
           spot.releaseCount > 0
-            ? 'ここから ' + spot.releaseCount + ' 機の紙飛行機が飛び立ちました'
+            ? 'ここから ' + spot.releaseCount + ' 機の紙飛行機が飛び立ちました' + windText
             : 'まだ誰も手放していません';
         info.appendChild(title);
         info.appendChild(count);

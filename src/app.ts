@@ -4,6 +4,7 @@ import { classifySkyKind, isPhotoTooDark } from './skyAlgorithm.js';
 import {
   createSpot,
   incrementReleaseCount,
+  incrementWindCount,
   isSupabaseEnabled,
   listVisibleSpots,
   reportSpot,
@@ -56,6 +57,7 @@ function toPublicSpot(spot: SkySpot): PublicSkySpot {
     fuzzyTime: spot.takenBucket || toFuzzyTimeJst(spot.createdAt),
     releaseCount: spot.releaseCount,
     recentDirections: spot.recentDirections,
+    windCount: spot.windCount,
   };
 }
 
@@ -196,6 +198,20 @@ export function createApp(): Hono<{ Bindings: WorkerBindings }> {
         releaseCount: updated.releaseCount,
         recentDirections: updated.recentDirections,
       });
+    } catch (err) {
+      console.error(err);
+      return c.json({ error: '更新に失敗しました。' }, 500);
+    }
+  });
+
+  // 誰かが飛ばした名残の空に、そっと追い風を送る（ボディ空・回数のみ加算）
+  app.post('/api/spots/:id/wind', async (c) => {
+    try {
+      const updated = await incrementWindCount(c.req.param('id'), getStoreEnv(c.env));
+      if (!updated) {
+        return c.json({ error: '対象の空が見つかりません。' }, 404);
+      }
+      return c.json({ ok: true, windCount: updated.windCount });
     } catch (err) {
       console.error(err);
       return c.json({ error: '更新に失敗しました。' }, 500);
