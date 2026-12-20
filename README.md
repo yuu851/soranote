@@ -3,8 +3,8 @@
 誰かが撮った「空」に、いま手放したい言葉を紙飛行機にして飛ばすミニマルなWebアプリ。
 （ZEN Study プログラミングコンテスト2026 冬 応募予定 / 締切: 2027年1月17日）
 
-- **公開URL**：https://sora-to-tsuchi.yuu851.workers.dev
-- **GitHub**：https://github.com/yuu851/sora-to-tsuchi
+- **公開URL**：https://soranote.yuu851.workers.dev
+- **GitHub**：https://github.com/yuu851/soranote
 
 ## 主な機能
 - **紙飛行機で空へ手放す体験**：言葉を下に引っ張ると折りたたまれて紙飛行機になり、離すと空の色味に合わせた飛行機雲を引きながら7秒かけて空の彼方へ飛んで消えます（夜空では淡く光る飛行機になります）。
