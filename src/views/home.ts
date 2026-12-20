@@ -1038,7 +1038,7 @@ export function renderHomePage(): string {
           <span class="guide-num">1</span>
           <div class="guide-step-body">
             <span class="guide-step-title">言葉を書く</span>
-            <span class="guide-step-desc">下の欄に少しだけ書いて「手放す」を押すと、空の色になじむ紙に映ります。</span>
+            <span class="guide-step-desc">下の欄に少しだけ書いて「この空に飛ばす」を押すと、空の色になじむ紙に映ります。</span>
           </div>
         </li>
         <li class="guide-step">
@@ -1052,7 +1052,7 @@ export function renderHomePage(): string {
           <span class="guide-num">3</span>
           <div class="guide-step-body">
             <span class="guide-step-title">そっと追い風を送る</span>
-            <span class="guide-step-desc">空に残った飛行機雲の丸をタップするか「風を送る」を押すと、誰かの1機に応援の回数だけが届きます。届いた回数は「自分の記録」から見られます。</span>
+            <span class="guide-step-desc">空に残った飛行機雲の丸をタップするか「風を送る」を押すと、誰かの1機に応援の回数だけが届きます。空を投稿するか1機飛ばすと、右上の「自分の記録」から回数を見られます。</span>
           </div>
         </li>
       </ol>
@@ -1767,11 +1767,11 @@ export function renderHomePage(): string {
 
     function buildPaperSheet(text, W, avg) {
       const dpr = window.devicePixelRatio || 1;
-      const pw = Math.round(Math.min(200, Math.max(164, W * 0.46)));
-      const pad = 14;
+      const pw = Math.round(Math.min(220, Math.max(176, W * 0.48)));
+      const pad = 15;
       const charLen = Array.from(text).length;
-      const fontSize = charLen > 50 ? 13 : 13.5;
-      const lineH = 22;
+      const fontSize = charLen > 50 ? 13.5 : 14.2;
+      const lineH = 23;
       const font = '400 ' + fontSize + 'px "Shippori Mincho", "Hiragino Mincho ProN", "Yu Mincho", "YuMincho", "Noto Serif JP", serif';
       const measure = document.createElement('canvas').getContext('2d');
       measure.font = font;
@@ -1781,19 +1781,19 @@ export function renderHomePage(): string {
       const paperRgb = tintRgb([248, 246, 241], avg, 0.18);
       const backRgb = tintRgb([232, 230, 224], avg, 0.2);
       const flapRgb = tintRgb([218, 215, 208], avg, 0.22);
-      const inkRgb = tintRgb([68, 72, 80], avg, 0.18);
+      const inkRgb = tintRgb([46, 50, 58], avg, 0.14);
 
       const pc = document.createElement('canvas');
       pc.width = Math.round(pw * dpr);
       pc.height = Math.round(ph * dpr);
       const p = pc.getContext('2d');
       p.scale(dpr, dpr);
-      p.fillStyle = 'rgba(' + paperRgb[0] + ',' + paperRgb[1] + ',' + paperRgb[2] + ',0.9)';
+      p.fillStyle = 'rgba(' + paperRgb[0] + ',' + paperRgb[1] + ',' + paperRgb[2] + ',0.92)';
       p.fillRect(0, 0, pw, ph);
       p.strokeStyle = 'rgba(0, 0, 0, 0.04)';
       p.lineWidth = 1;
       p.strokeRect(0.5, 0.5, pw - 1, ph - 1);
-      p.fillStyle = 'rgba(' + inkRgb[0] + ',' + inkRgb[1] + ',' + inkRgb[2] + ',0.88)';
+      p.fillStyle = 'rgba(' + inkRgb[0] + ',' + inkRgb[1] + ',' + inkRgb[2] + ',0.94)';
       p.font = font;
       p.textBaseline = 'top';
       const top = (ph - lines.length * lineH) / 2 + 2;
