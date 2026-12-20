@@ -19,8 +19,8 @@ export function renderHomePage(): string {
     ),
   ].join('');
   const uploadKindButtonsHtml = SKY_KINDS.map(
-    (k, i) =>
-      `<button type="button" class="kind-btn${i === 0 ? ' selected' : ''}" data-upload-kind="${k.id}">${k.label}</button>`
+    (k) =>
+      `<button type="button" class="kind-btn" data-upload-kind="${k.id}">${k.label}</button>`
   ).join('');
   const skyLabelsJson = JSON.stringify(
     Object.fromEntries(SKY_KINDS.map((k) => [k.id, k.label]))
@@ -208,7 +208,7 @@ export function renderHomePage(): string {
       aspect-ratio: 16 / 10;
       min-height: 260px;
       max-height: 480px;
-      background: #111111;
+      background: #f5f5f5;
       overflow: hidden;
       user-select: none;
       -webkit-user-select: none;
@@ -410,18 +410,23 @@ export function renderHomePage(): string {
       align-items: center;
       justify-content: center;
       gap: 10px;
+      background: rgba(0, 0, 0, 0.36);
       color: #ffffff;
       text-align: center;
-      padding: 20px;
-      text-shadow: 0 2px 14px rgba(0, 0, 0, 0.6);
+      padding: 24px;
+      text-shadow: 0 2px 10px rgba(0, 0, 0, 0.65);
       opacity: 0;
-      transition: opacity 0.8s ease;
+      visibility: hidden;
+      transition: opacity 0.45s ease;
       pointer-events: none;
       z-index: 12;
     }
-    .after-message.visible { opacity: 1; }
-    .after-main { font-size: 1rem; letter-spacing: 0.08em; }
-    .after-breath { font-size: 0.8rem; opacity: 0.88; letter-spacing: 0.06em; }
+    .after-message.visible {
+      opacity: 1;
+      visibility: visible;
+    }
+    .after-main { font-size: 1.08rem; font-weight: 500; letter-spacing: 0.08em; }
+    .after-breath { font-size: 0.86rem; opacity: 0.94; letter-spacing: 0.06em; }
 
     /* 手放す入力エリア */
     .release-box {
@@ -461,6 +466,33 @@ export function renderHomePage(): string {
       justify-content: space-between;
       flex-wrap: wrap;
       gap: 6px;
+    }
+    .release-error {
+      display: none;
+      font-size: 0.78rem;
+      color: var(--danger);
+    }
+    .release-error.visible { display: block; }
+    .file-picker {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .file-input-hidden {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+    .file-name {
+      font-size: 0.78rem;
+      color: var(--muted);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      max-width: 240px;
     }
 
     /* 完了後の余韻フッター */
@@ -564,7 +596,11 @@ export function renderHomePage(): string {
       position: absolute;
       left: 6px;
       bottom: 6px;
-      background: rgba(0, 0, 0, 0.48);
+      max-width: calc(100% - 12px);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      background: rgba(0, 0, 0, 0.52);
       color: #fff;
       font-size: 0.66rem;
       padding: 2px 7px;
@@ -735,7 +771,7 @@ export function renderHomePage(): string {
 
     <section class="stage-card">
       <div class="place-bar">
-        <span class="place-main" id="placeMain">--</span>
+        <span class="place-main" id="placeMain">空を読み込んでいます…</span>
         <span class="place-sub" id="placeSub"></span>
       </div>
 
@@ -747,7 +783,7 @@ export function renderHomePage(): string {
         <div class="stage-top">
           <div class="stage-top-left">
             <button type="button" class="cancel-stage-btn" id="cancelStageBtn" aria-label="戻る">×</button>
-            <span class="pill" id="stageKindPill">空</span>
+            <span class="pill" id="stageKindPill">…</span>
           </div>
           <div class="menu-wrap">
             <button type="button" class="more-btn" id="stageMoreBtn" aria-label="その他">⋯</button>
@@ -765,7 +801,7 @@ export function renderHomePage(): string {
           <button type="button" class="auto-finish-btn" id="autoFinishBtn">自動で飛ばす</button>
         </div>
 
-        <div class="stage-meta-mini" id="stageMetaMini">--</div>
+        <div class="stage-meta-mini" id="stageMetaMini"></div>
 
         <div class="after-message" id="afterMessage">
           <div class="after-main">空の彼方へ放たれました</div>
@@ -783,6 +819,7 @@ export function renderHomePage(): string {
           ></textarea>
           <button type="submit" class="primary-btn" id="releaseSubmitBtn">この空に飛ばす</button>
         </div>
+        <div class="release-error" id="releaseError" role="alert"></div>
         <div class="release-hint">
           <span>言葉は一切送信・保存せず、紙飛行機が飛び立った回数と方向だけを匿名で記録します。</span>
           <span id="charCount">0 / 250</span>
@@ -817,9 +854,13 @@ export function renderHomePage(): string {
       <form id="uploadForm">
         <div class="field">
           <label for="photoInput">1. 空の写真（必須）</label>
-          <input type="file" id="photoInput" accept="image/*" required />
+          <div class="file-picker">
+            <label for="photoInput" class="ghost-btn" style="display:inline-block;margin:0;font-weight:400;">写真を選ぶ</label>
+            <span class="file-name" id="fileNameLabel">選択されていません</span>
+            <input type="file" id="photoInput" class="file-input-hidden" accept="image/*" />
+          </div>
           <img id="previewImg" class="preview-img" alt="プレビュー" />
-          <div class="field-hint" id="detectStatus"></div>
+          <div class="field-hint" id="detectStatus">写真を選ぶと、色から空の種類を自動判定します。</div>
           <div class="dark-warn" id="darkWarn">写真が真っ暗に近いようです。もう少し空の色が見える写真をお試しください。</div>
         </div>
 
@@ -892,10 +933,11 @@ export function renderHomePage(): string {
     // 状態: 'idle' | 'interactive' | 'finishing' | 'after'
     let stageState = 'idle';
     let activeSession = null;
+    let afterTimer = null;
 
     let uploadImageDataUrl = null;
     let uploadDetectedRgb = null;
-    let uploadKind = 'blue';
+    let uploadKind = null;
 
     // LocalStorage ヘルパー
     function readJsonArray(key) {
@@ -1094,10 +1136,18 @@ export function renderHomePage(): string {
     function resetToIdle() {
       stageState = 'idle';
       activeSession = null;
+      if (afterTimer) {
+        clearTimeout(afterTimer);
+        afterTimer = null;
+      }
       document.body.classList.remove('dragging-lock', 'stage-active');
       document.getElementById('canvasStage').classList.remove('interactive');
       document.getElementById('swipeHud').classList.remove('visible');
-      document.getElementById('afterMessage').classList.remove('visible');
+      const afterMsg = document.getElementById('afterMessage');
+      afterMsg.style.transition = 'none';
+      afterMsg.classList.remove('visible');
+      void afterMsg.offsetWidth;
+      afterMsg.style.transition = '';
       document.getElementById('afterPanel').classList.remove('visible');
       document.getElementById('cancelStageBtn').classList.remove('visible');
       document.getElementById('releaseForm').classList.remove('hidden');
@@ -1584,12 +1634,12 @@ export function renderHomePage(): string {
           ctx.clearRect(0, 0, W, H);
           stageState = 'after';
           document.getElementById('afterMessage').classList.add('visible');
-          setTimeout(() => {
+          afterTimer = setTimeout(() => {
+            afterTimer = null;
             if (stageState !== 'after') return;
-            document.getElementById('afterMessage').classList.remove('visible');
             document.getElementById('afterPanel').classList.add('visible');
             document.getElementById('lastSpotBtn').classList.remove('hidden');
-          }, 4000);
+          }, 1800);
           return;
         }
       }
@@ -1785,6 +1835,9 @@ export function renderHomePage(): string {
 
     document.getElementById('worryInput').addEventListener('input', (e) => {
       document.getElementById('charCount').textContent = e.target.value.length + ' / 250';
+      const errEl = document.getElementById('releaseError');
+      errEl.textContent = '';
+      errEl.classList.remove('visible');
     });
 
     document.getElementById('releaseForm').addEventListener('submit', (e) => {
@@ -1793,8 +1846,16 @@ export function renderHomePage(): string {
       const spot = getCurrentSpot();
       const input = document.getElementById('worryInput');
       const text = input.value.trim();
-      if (!spot || !text) return;
-
+      const errEl = document.getElementById('releaseError');
+      if (!spot) return;
+      if (!text) {
+        errEl.textContent = '手放したい言葉を1文字以上入力してください。';
+        errEl.classList.add('visible');
+        input.focus();
+        return;
+      }
+      errEl.textContent = '';
+      errEl.classList.remove('visible');
       input.value = '';
       document.getElementById('charCount').textContent = '0 / 250';
       startPaperPlaneSession(text, spot);
@@ -1897,7 +1958,12 @@ export function renderHomePage(): string {
 
     document.getElementById('photoInput').addEventListener('change', async (e) => {
       const file = e.target.files?.[0];
-      if (!file) return;
+      const nameEl = document.getElementById('fileNameLabel');
+      if (!file) {
+        nameEl.textContent = '選択されていません';
+        return;
+      }
+      nameEl.textContent = file.name;
       try {
         const { dataUrl, rgb } = await processPhoto(file);
         uploadImageDataUrl = dataUrl;
@@ -1925,7 +1991,10 @@ export function renderHomePage(): string {
 
     document.getElementById('uploadForm').addEventListener('submit', async (e) => {
       e.preventDefault();
-      if (!uploadImageDataUrl) return;
+      if (!uploadImageDataUrl) {
+        alert('空の写真を選択してください。');
+        return;
+      }
       const btn = document.getElementById('uploadSubmitBtn');
       btn.disabled = true;
       btn.textContent = '投稿中...';
@@ -1935,7 +2004,7 @@ export function renderHomePage(): string {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             imageUrl: uploadImageDataUrl,
-            kind: uploadKind,
+            kind: uploadKind || undefined,
             area: document.getElementById('areaSelect').value,
             sceneTag: document.getElementById('sceneTagSelect').value,
             rgb: uploadDetectedRgb,
@@ -1949,8 +2018,10 @@ export function renderHomePage(): string {
         if (data.spot?.id) addMySpotId(data.spot.id);
         document.getElementById('uploadForm').reset();
         document.getElementById('previewImg').classList.remove('visible');
-        document.getElementById('detectStatus').textContent = '';
+        document.getElementById('fileNameLabel').textContent = '選択されていません';
+        document.getElementById('detectStatus').textContent = '写真を選ぶと、色から空の種類を自動判定します。';
         document.getElementById('darkWarn').classList.remove('visible');
+        selectUploadKind(null);
         uploadImageDataUrl = null;
         document.getElementById('uploadModal').classList.remove('open');
         filterKind = 'all';
