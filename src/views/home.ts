@@ -48,7 +48,7 @@ export function renderHomePage(): string {
   <title>Sora Note</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@400&display=swap" />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@400;500&display=swap" />
   <style>
     :root {
       --text: #171717;
@@ -1708,8 +1708,9 @@ export function renderHomePage(): string {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ direction }),
       })
-        .then((r) => r.json())
+        .then((r) => (r.ok ? r.json() : null))
         .then((data) => {
+          if (!data) return;
           if (typeof data.releaseCount === 'number') {
             spot.releaseCount = data.releaseCount;
             if (Array.isArray(data.recentDirections)) {
@@ -1770,30 +1771,30 @@ export function renderHomePage(): string {
       const pw = Math.round(Math.min(220, Math.max(176, W * 0.48)));
       const pad = 15;
       const charLen = Array.from(text).length;
-      const fontSize = charLen > 50 ? 13.5 : 14.2;
-      const lineH = 23;
-      const font = '400 ' + fontSize + 'px "Shippori Mincho", "Hiragino Mincho ProN", "Yu Mincho", "YuMincho", "Noto Serif JP", serif';
+      const fontSize = charLen > 50 ? 14 : 15;
+      const lineH = 24;
+      const font = '500 ' + fontSize + 'px "Shippori Mincho", "Hiragino Mincho ProN", "Yu Mincho", "YuMincho", "Noto Serif JP", serif';
       const measure = document.createElement('canvas').getContext('2d');
       measure.font = font;
       const lines = wrapText(measure, text, pw - pad * 2, 7);
       const ph = Math.max(Math.round(pw * 0.54), lines.length * lineH + pad * 2);
 
-      const paperRgb = tintRgb([248, 246, 241], avg, 0.18);
-      const backRgb = tintRgb([232, 230, 224], avg, 0.2);
-      const flapRgb = tintRgb([218, 215, 208], avg, 0.22);
-      const inkRgb = tintRgb([46, 50, 58], avg, 0.14);
+      const paperRgb = tintRgb([250, 248, 243], avg, 0.14);
+      const backRgb = tintRgb([232, 230, 224], avg, 0.18);
+      const flapRgb = tintRgb([218, 215, 208], avg, 0.2);
+      const inkRgb = tintRgb([36, 40, 48], avg, 0.08);
 
       const pc = document.createElement('canvas');
       pc.width = Math.round(pw * dpr);
       pc.height = Math.round(ph * dpr);
       const p = pc.getContext('2d');
       p.scale(dpr, dpr);
-      p.fillStyle = 'rgba(' + paperRgb[0] + ',' + paperRgb[1] + ',' + paperRgb[2] + ',0.92)';
+      p.fillStyle = 'rgba(' + paperRgb[0] + ',' + paperRgb[1] + ',' + paperRgb[2] + ',0.96)';
       p.fillRect(0, 0, pw, ph);
-      p.strokeStyle = 'rgba(0, 0, 0, 0.04)';
+      p.strokeStyle = 'rgba(0, 0, 0, 0.05)';
       p.lineWidth = 1;
       p.strokeRect(0.5, 0.5, pw - 1, ph - 1);
-      p.fillStyle = 'rgba(' + inkRgb[0] + ',' + inkRgb[1] + ',' + inkRgb[2] + ',0.94)';
+      p.fillStyle = 'rgba(' + inkRgb[0] + ',' + inkRgb[1] + ',' + inkRgb[2] + ',0.96)';
       p.font = font;
       p.textBaseline = 'top';
       const top = (ph - lines.length * lineH) / 2 + 2;
@@ -1978,7 +1979,7 @@ export function renderHomePage(): string {
       };
       const sessionRef = activeSession;
       if (document.fonts && document.fonts.load) {
-        const fontSpec = '400 14px "Shippori Mincho"';
+        const fontSpec = '500 15px "Shippori Mincho"';
         Promise.race([
           document.fonts.load(fontSpec, text),
           new Promise((resolve) => setTimeout(resolve, 350)),
